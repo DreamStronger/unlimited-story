@@ -336,7 +336,7 @@ func (p *Parser) match(keyword string) bool {
 
 func (p *Parser) expect(type_ TokenType) error {
 	if p.current.Type != type_ {
-		return p.error(fmt.Sprintf("expected %s, got %s", type_, p.current.Type))
+		return p.error(fmt.Sprintf("expected token type %d, got %d", type_, p.current.Type))
 	}
 	p.advance()
 	return nil
