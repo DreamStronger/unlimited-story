@@ -1,0 +1,214 @@
+import { create } from 'zustand'
+import type { StructDef, ParseResult, CustomType } from '../types'
+import { structApi, parseApi, customTypeApi } from '../services/wails'
+
+interface AppState {
+  // 结构体相关
+  structDefs: StructDef[]
+  currentStructCode: string
+  selectedStructId: string | null
+  parsedStructs: StructDef[] // 解析出的结构体列表
+
+  // 解析相关
+  hexInput: string
+  streamOffset: number
+  byteOrder: 'big' | 'little'
+  alignment: 'auto' | '1' | '2' | '4' | '8'
+  parseResult: ParseResult | null
+
+  // 自定义类型
+  customTypes: CustomType[]
+
+  // UI 状态
+  isLoading: boolean
+  error: string | null
+
+  // Actions
+  loadStructDefs: () => Promise<void>
+  parseStructCode: (code: string) => Promise<void>
+  selectStruct: (id: string) => void
+  saveCurrentStruct: () => Promise<void>
+  deleteStruct: (id: string) => Promise<void>
+
+  setHexInput: (hex: string) => void
+  setStreamOffset: (offset: number) => void
+  setByteOrder: (order: 'big' | 'little') => void
+  setAlignment: (align: 'auto' | '1' | '2' | '4' | '8') => void
+
+  parseStream: () => Promise<void>
+
+  loadCustomTypes: () => Promise<void>
+  addCustomType: (name: string, byteSize: number, category: string, signed: boolean) => Promise<void>
+  deleteCustomType: (id: string) => Promise<void>
+
+  setError: (error: string | null) => void
+  clearError: () => void
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  // 初始状态
+  structDefs: [],
+  currentStructCode: '',
+  selectedStructId: null,
+  parsedStructs: [],
+
+  hexInput: '',
+  streamOffset: 0,
+  byteOrder: 'big',
+  alignment: 'auto',
+  parseResult: null,
+
+  customTypes: [],
+
+  isLoading: false,
+  error: null,
+
+  // Actions
+  loadStructDefs: async () => {
+    try {
+      set({ isLoading: true, error: null })
+      const structs = await structApi.list()
+      set({ structDefs: structs, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  parseStructCode: async (code: string) => {
+    try {
+      set({ isLoading: true, error: null, currentStructCode: code })
+      const result = await structApi.parseDeclarations(code)
+      set({ 
+        parsedStructs: result.structs,
+        isLoading: false,
+        // 如果只有一个结构体，自动选中
+        selectedStructId: result.structs.length === 1 ? result.structs[0].id : null,
+      })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  selectStruct: (id: string) => {
+    set({ selectedStructId: id })
+  },
+
+  saveCurrentStruct: async () => {
+    const { parsedStructs, selectedStructId } = get()
+    if (!selectedStructId) return
+
+    const struct = parsedStructs.find(s => s.id === selectedStructId)
+    if (!struct) return
+
+    try {
+      set({ isLoading: true, error: null })
+      await structApi.save(struct)
+      // 重新加载列表
+      const structs = await structApi.list()
+      set({ structDefs: structs, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  deleteStruct: async (id: string) => {
+    try {
+      set({ isLoading: true, error: null })
+      await structApi.delete(id)
+      const structs = await structApi.list()
+      set({ structDefs: structs, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  setHexInput: (hex: string) => {
+    set({ hexInput: hex })
+  },
+
+  setStreamOffset: (offset: number) => {
+    set({ streamOffset: Math.max(0, offset) })
+  },
+
+  setByteOrder: (order: 'big' | 'little') => {
+    set({ byteOrder: order })
+  },
+
+  setAlignment: (align: 'auto' | '1' | '2' | '4' | '8') => {
+    set({ alignment: align })
+  },
+
+  parseStream: async () => {
+    const { hexInput, selectedStructId, byteOrder, alignment, streamOffset } = get()
+    
+    if (!selectedStructId) {
+      set({ error: '请先选择一个结构体' })
+      return
+    }
+
+    if (!hexInput.trim()) {
+      set({ error: '请输入16进制码流' })
+      return
+    }
+
+    try {
+      set({ isLoading: true, error: null })
+      
+      // 验证并清理输入
+      const cleanedHex = await parseApi.validateHex(hexInput)
+      
+      // 解析码流
+      const result = await parseApi.parse(
+        cleanedHex,
+        selectedStructId,
+        byteOrder,
+        alignment,
+        streamOffset,
+      )
+      
+      set({ parseResult: result, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  loadCustomTypes: async () => {
+    try {
+      set({ isLoading: true, error: null })
+      const types = await customTypeApi.list()
+      set({ customTypes: types, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  addCustomType: async (name: string, byteSize: number, category: string, signed: boolean) => {
+    try {
+      set({ isLoading: true, error: null })
+      await customTypeApi.add(name, byteSize, category, signed)
+      const types = await customTypeApi.list()
+      set({ customTypes: types, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  deleteCustomType: async (id: string) => {
+    try {
+      set({ isLoading: true, error: null })
+      await customTypeApi.delete(id)
+      const types = await customTypeApi.list()
+      set({ customTypes: types, isLoading: false })
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false })
+    }
+  },
+
+  setError: (error: string | null) => {
+    set({ error })
+  },
+
+  clearError: () => {
+    set({ error: null })
+  },
+}))
