@@ -9,6 +9,11 @@ import (
 	"github.com/yourusername/toolbox/internal/model"
 )
 
+// formatTime 格式化时间为字符串
+func formatTime(t time.Time) string {
+	return t.Format(time.RFC3339)
+}
+
 // CustomTypeService 自定义类型服务
 type CustomTypeService struct {
 	repo *database.CustomTypeRepo
@@ -44,7 +49,7 @@ func (s *CustomTypeService) Add(name string, byteSize int, category string, sign
 		ByteSize:  byteSize,
 		Category:  category,
 		Signed:    signed,
-		CreatedAt: time.Now(),
+		CreatedAt: formatTime(time.Now()),
 	}
 
 	if err := s.repo.Save(customType); err != nil {
@@ -88,7 +93,7 @@ func (s *CustomTypeService) Delete(id string) error {
 func (s *CustomTypeService) Import(types []model.CustomType) error {
 	for _, t := range types {
 		t.ID = uuid.New().String()
-		t.CreatedAt = time.Now()
+		t.CreatedAt = formatTime(time.Now())
 		if err := s.repo.Save(&t); err != nil {
 			return err
 		}

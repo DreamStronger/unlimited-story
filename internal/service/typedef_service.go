@@ -23,7 +23,7 @@ func (s *TypedefService) Save(typedef *model.Typedef) error {
 	if typedef.ID == "" {
 		typedef.ID = uuid.New().String()
 	}
-	typedef.CreatedAt = time.Now()
+	typedef.CreatedAt = formatTime(time.Now())
 	return s.repo.Save(typedef)
 }
 

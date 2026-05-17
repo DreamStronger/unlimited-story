@@ -18,12 +18,20 @@ func NewRecordRepo(db *Database) *RecordRepo {
 
 // Save 保存解析记录
 func (r *RecordRepo) Save(record *model.ParseRecord) error {
+	var createdAt int64
+	if record.CreatedAt != "" {
+		createdAt = parseTime(record.CreatedAt).Unix()
+	} else {
+		createdAt = time.Now().Unix()
+		record.CreatedAt = formatTime(time.Now())
+	}
+
 	_, err := r.db.GetConn().Exec(`
 		INSERT INTO parse_records 
 		(id, struct_id, struct_name, hex_input, stream_offset, byte_order, alignment, result, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, record.ID, record.StructID, record.StructName, record.HexInput,
-		record.StreamOffset, record.ByteOrder, record.Alignment, record.Result, record.CreatedAt.Unix())
+		record.StreamOffset, record.ByteOrder, record.Alignment, record.Result, createdAt)
 
 	return err
 }
@@ -44,7 +52,7 @@ func (r *RecordRepo) Get(id string) (*model.ParseRecord, error) {
 		return nil, err
 	}
 
-	record.CreatedAt = time.Unix(createdAt, 0)
+	record.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 	return &record, nil
 }
@@ -71,7 +79,7 @@ func (r *RecordRepo) List(limit, offset int) ([]model.ParseRecord, error) {
 			return nil, err
 		}
 
-		record.CreatedAt = time.Unix(createdAt, 0)
+		record.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 		records = append(records, record)
 	}

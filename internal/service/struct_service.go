@@ -60,7 +60,7 @@ func (s *StructService) Save(structDef *model.StructDef) error {
 	if structDef.ID == "" {
 		structDef.ID = uuid.New().String()
 	}
-	structDef.UpdatedAt = time.Now()
+	structDef.UpdatedAt = formatTime(time.Now())
 	return s.repo.Save(structDef)
 }
 

@@ -26,16 +26,20 @@ import {
   SaveExportedResult,
   CopyToClipboard,
   GetFromClipboard,
-} from '@/wailsjs/go/main/App'
+} from '../../wailsjs/go/main/App'
 
-import type {
-  StructDef,
-  CustomType,
-  Typedef,
-  ParseRecord,
-  ParseResult,
-  ParseDeclarationsResult,
-} from '../types'
+import { model, service } from '../../wailsjs/go/models'
+
+// 重新导出类型，方便使用
+export type StructDef = model.StructDef
+export type CustomType = model.CustomType
+export type Typedef = model.Typedef
+export type ParseRecord = model.ParseRecord
+export type ParseResult = model.ParseResult
+export type FieldResult = model.FieldResult
+export type FieldDef = model.FieldDef
+export type FieldType = model.FieldType
+export type ParseDeclarationsResult = service.ParseDeclarationsResult
 
 // ========== 结构体管理 API ==========
 
@@ -44,11 +48,11 @@ export const structApi = {
     return await ParseDeclarations(code)
   },
 
-  save: async (structDef: StructDef): Promise<void> => {
+  save: async (structDef: model.StructDef): Promise<void> => {
     return await SaveStructDef(structDef)
   },
 
-  list: async (): Promise<StructDef[]> => {
+  list: async (): Promise<model.StructDef[]> => {
     return await GetStructDefList()
   },
 
@@ -66,7 +70,7 @@ export const parseApi = {
     byteOrder: string,
     alignment: string,
     streamOffset: number,
-  ): Promise<ParseResult> => {
+  ): Promise<model.ParseResult> => {
     return await ParseHexStream(hexInput, structId, byteOrder, alignment, streamOffset)
   },
 
@@ -86,7 +90,7 @@ export const customTypeApi = {
     return await AddCustomType(name, byteSize, category, signed)
   },
 
-  list: async (): Promise<CustomType[]> => {
+  list: async (): Promise<model.CustomType[]> => {
     return await GetCustomTypes()
   },
 
@@ -110,11 +114,11 @@ export const customTypeApi = {
 // ========== typedef API ==========
 
 export const typedefApi = {
-  save: async (typedef: Typedef): Promise<void> => {
+  save: async (typedef: model.Typedef): Promise<void> => {
     return await SaveTypedef(typedef)
   },
 
-  list: async (): Promise<Typedef[]> => {
+  list: async (): Promise<model.Typedef[]> => {
     return await GetTypedefs()
   },
 
@@ -127,7 +131,7 @@ export const typedefApi = {
 
 export const recordApi = {
   save: async (
-    result: ParseResult,
+    result: model.ParseResult,
     structId: string,
     structName: string,
     hexInput: string,
@@ -138,7 +142,7 @@ export const recordApi = {
     return await SaveParseRecord(result, structId, structName, hexInput, streamOffset, byteOrder, alignment)
   },
 
-  list: async (limit: number, offset: number): Promise<ParseRecord[]> => {
+  list: async (limit: number, offset: number): Promise<model.ParseRecord[]> => {
     return await GetParseRecords(limit, offset)
   },
 
@@ -166,7 +170,7 @@ export const dataApi = {
 // ========== 结果导出 API ==========
 
 export const exportApi = {
-  exportResultJSON: async (result: ParseResult): Promise<string> => {
+  exportResultJSON: async (result: model.ParseResult): Promise<string> => {
     return await ExportResultJSON(result)
   },
 

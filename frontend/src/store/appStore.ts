@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { StructDef, ParseResult, CustomType } from '../types'
+import type { StructDef, ParseResult, CustomType } from '../services/wails'
 import { structApi, parseApi, customTypeApi } from '../services/wails'
 
 interface AppState {
@@ -79,10 +79,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ isLoading: true, error: null, currentStructCode: code })
       const result = await structApi.parseDeclarations(code)
       set({ 
-        parsedStructs: result.structs,
+        parsedStructs: result.Structs,
         isLoading: false,
         // 如果只有一个结构体，自动选中
-        selectedStructId: result.structs.length === 1 ? result.structs[0].id : null,
+        selectedStructId: result.Structs.length === 1 ? result.Structs[0].id : null,
       })
     } catch (error) {
       set({ error: (error as Error).message, isLoading: false })

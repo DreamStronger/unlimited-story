@@ -8,6 +8,11 @@ import (
 	"github.com/yourusername/toolbox/internal/model"
 )
 
+// formatTime 格式化时间为字符串
+func formatTime(t time.Time) string {
+	return t.Format(time.RFC3339)
+}
+
 // SemanticAnalyzer 语义分析器
 type SemanticAnalyzer struct {
 	structs     map[string]*model.StructDef
@@ -50,8 +55,8 @@ func (a *SemanticAnalyzer) Analyze(decls []Decl) ([]model.StructDef, []model.Typ
 					Name:                 d.Name,
 					Kind:                 d.Kind,
 					IsForwardDeclaration: d.IsForwardDeclaration,
-					CreatedAt:            time.Now(),
-					UpdatedAt:            time.Now(),
+					CreatedAt:            formatTime(time.Now()),
+					UpdatedAt:            formatTime(time.Now()),
 				}
 			}
 		case *TypedefDecl:
@@ -79,7 +84,7 @@ func (a *SemanticAnalyzer) Analyze(decls []Decl) ([]model.StructDef, []model.Typ
 				ID:         uuid.New().String(),
 				Name:       d.Name,
 				TargetName: d.TargetName,
-				CreatedAt:  time.Now(),
+				CreatedAt:  formatTime(time.Now()),
 			})
 		}
 	}
@@ -95,8 +100,8 @@ func (a *SemanticAnalyzer) analyzeStructDecl(decl *StructDecl) (*model.StructDef
 			ID:        uuid.New().String(),
 			Name:      decl.Name,
 			Kind:      decl.Kind,
-			CreatedAt: time.Now(),
-			UpdatedAt: time.Now(),
+			CreatedAt: formatTime(time.Now()),
+			UpdatedAt: formatTime(time.Now()),
 		}
 	}
 

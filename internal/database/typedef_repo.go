@@ -18,10 +18,18 @@ func NewTypedefRepo(db *Database) *TypedefRepo {
 
 // Save 保存 typedef
 func (r *TypedefRepo) Save(t *model.Typedef) error {
+	var createdAt int64
+	if t.CreatedAt != "" {
+		createdAt = parseTime(t.CreatedAt).Unix()
+	} else {
+		createdAt = time.Now().Unix()
+		t.CreatedAt = formatTime(time.Now())
+	}
+
 	_, err := r.db.GetConn().Exec(`
 		INSERT OR REPLACE INTO typedefs (id, name, target_type, created_at)
 		VALUES (?, ?, ?, ?)
-	`, t.ID, t.Name, t.TargetName, t.CreatedAt.Unix())
+	`, t.ID, t.Name, t.TargetName, createdAt)
 
 	return err
 }
@@ -41,7 +49,7 @@ func (r *TypedefRepo) Get(id string) (*model.Typedef, error) {
 		return nil, err
 	}
 
-	t.CreatedAt = time.Unix(createdAt, 0)
+	t.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 	return &t, nil
 }
@@ -67,7 +75,7 @@ func (r *TypedefRepo) List() ([]model.Typedef, error) {
 			return nil, err
 		}
 
-		t.CreatedAt = time.Unix(createdAt, 0)
+		t.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 		typedefs = append(typedefs, t)
 	}
@@ -96,7 +104,7 @@ func (r *TypedefRepo) GetByName(name string) (*model.Typedef, error) {
 		return nil, err
 	}
 
-	t.CreatedAt = time.Unix(createdAt, 0)
+	t.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 	return &t, nil
 }

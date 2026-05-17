@@ -35,7 +35,7 @@ func (s *RecordService) Save(result model.ParseResult, structID, structName, hex
 		ByteOrder:    byteOrder,
 		Alignment:    alignment,
 		Result:       string(resultJSON),
-		CreatedAt:    time.Now(),
+		CreatedAt:    formatTime(time.Now()),
 	}
 
 	return s.repo.Save(record)

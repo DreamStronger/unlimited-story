@@ -2,14 +2,14 @@
 export interface StructDef {
   id: string
   name: string
-  kind: 'struct' | 'union' | 'anonymous_struct' | 'anonymous_union'
+  kind: string // 'struct' | 'union' | 'anonymous_struct' | 'anonymous_union'
   fields: FieldDef[]
   size: number
   alignment: number
   source: string
   isForwardDeclaration: boolean
-  createdAt: number
-  updatedAt: number
+  createdAt: string
+  updatedAt: string
 }
 
 // 字段定义
@@ -28,7 +28,7 @@ export interface FieldDef {
 
 // 字段类型
 export interface FieldType {
-  category: 'primitive' | 'custom' | 'struct' | 'union'
+  category: string // 'primitive' | 'custom' | 'struct' | 'union'
   name: string
   byteSize: number
   isForward: boolean
@@ -39,9 +39,9 @@ export interface CustomType {
   id: string
   name: string
   byteSize: number
-  category: 'integer' | 'float' | 'binary'
+  category: string // 'integer' | 'float' | 'binary'
   signed: boolean
-  createdAt: number
+  createdAt: string
 }
 
 // typedef 定义
@@ -49,7 +49,7 @@ export interface Typedef {
   id: string
   name: string
   targetName: string
-  createdAt: number
+  createdAt: string
 }
 
 // 解析记录
@@ -59,10 +59,10 @@ export interface ParseRecord {
   structName: string
   hexInput: string
   streamOffset: number
-  byteOrder: 'big' | 'little'
+  byteOrder: string // 'big' | 'little'
   alignment: number
   result: string
-  createdAt: number
+  createdAt: string
 }
 
 // 解析结果
@@ -91,6 +91,6 @@ export interface FieldResult {
 
 // 解析声明结果
 export interface ParseDeclarationsResult {
-  structs: StructDef[]
-  typedefs: Typedef[]
+  Structs: StructDef[]
+  Typedefs: Typedef[]
 }

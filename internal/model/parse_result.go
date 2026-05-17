@@ -1,18 +1,16 @@
 package model
 
-import "time"
-
 // ParseRecord 解析记录
 type ParseRecord struct {
-	ID           string    `json:"id"`
-	StructID     string    `json:"structId"`     // 使用的结构体ID
-	StructName   string    `json:"structName"`
-	HexInput     string    `json:"hexInput"`     // 原始16进制输入
-	StreamOffset int       `json:"streamOffset"` // 码流偏移量
-	ByteOrder    string    `json:"byteOrder"`    // "big" | "little"
-	Alignment    int       `json:"alignment"`    // 使用的对齐字节数
-	Result       string    `json:"result"`       // JSON序列化的解析结果
-	CreatedAt    time.Time `json:"createdAt"`
+	ID           string `json:"id"`
+	StructID     string `json:"structId"`     // 使用的结构体ID
+	StructName   string `json:"structName"`
+	HexInput     string `json:"hexInput"`     // 原始16进制输入
+	StreamOffset int    `json:"streamOffset"` // 码流偏移量
+	ByteOrder    string `json:"byteOrder"`    // "big" | "little"
+	Alignment    int    `json:"alignment"`    // 使用的对齐字节数
+	Result       string `json:"result"`       // JSON序列化的解析结果
+	CreatedAt    string `json:"createdAt"`
 }
 
 // ParseResult 解析结果

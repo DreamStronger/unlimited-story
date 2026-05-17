@@ -23,10 +23,18 @@ func (r *CustomTypeRepo) Save(c *model.CustomType) error {
 		signed = 1
 	}
 
+	var createdAt int64
+	if c.CreatedAt != "" {
+		createdAt = parseTime(c.CreatedAt).Unix()
+	} else {
+		createdAt = time.Now().Unix()
+		c.CreatedAt = formatTime(time.Now())
+	}
+
 	_, err := r.db.GetConn().Exec(`
 		INSERT OR REPLACE INTO custom_types (id, name, byte_size, category, signed, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-	`, c.ID, c.Name, c.ByteSize, c.Category, signed, c.CreatedAt.Unix())
+	`, c.ID, c.Name, c.ByteSize, c.Category, signed, createdAt)
 
 	return err
 }
@@ -48,7 +56,7 @@ func (r *CustomTypeRepo) Get(id string) (*model.CustomType, error) {
 	}
 
 	c.Signed = signed != 0
-	c.CreatedAt = time.Unix(createdAt, 0)
+	c.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 	return &c, nil
 }
@@ -76,7 +84,7 @@ func (r *CustomTypeRepo) List() ([]model.CustomType, error) {
 		}
 
 		c.Signed = signed != 0
-		c.CreatedAt = time.Unix(createdAt, 0)
+		c.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 		types = append(types, c)
 	}
@@ -107,7 +115,7 @@ func (r *CustomTypeRepo) GetByName(name string) (*model.CustomType, error) {
 	}
 
 	c.Signed = signed != 0
-	c.CreatedAt = time.Unix(createdAt, 0)
+	c.CreatedAt = formatTime(time.Unix(createdAt, 0))
 
 	return &c, nil
 }

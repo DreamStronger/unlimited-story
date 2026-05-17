@@ -1,7 +1,5 @@
 package model
 
-import "time"
-
 // StructDef 结构体/联合定义
 type StructDef struct {
 	ID                   string     `json:"id"`
@@ -12,6 +10,6 @@ type StructDef struct {
 	Alignment            int        `json:"alignment"`
 	Source               string     `json:"source"`
 	IsForwardDeclaration bool       `json:"isForwardDeclaration"`
-	CreatedAt            time.Time  `json:"createdAt"`
-	UpdatedAt            time.Time  `json:"updatedAt"`
+	CreatedAt            string     `json:"createdAt"`
+	UpdatedAt            string     `json:"updatedAt"`
 }
