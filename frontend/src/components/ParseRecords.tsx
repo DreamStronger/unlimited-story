@@ -24,18 +24,20 @@ export function ParseRecords() {
   const [recordToDelete, setRecordToDelete] = useState<ParseRecord | null>(null)
   const [detailDialogOpen, setDetailDialogOpen] = useState(false)
   const [selectedRecord, setSelectedRecord] = useState<ParseRecord | null>(null)
-  const [page] = useState(0)
-  const pageSize = 50
+  const [currentPage, setCurrentPage] = useState(0)
+  const pageSize = 10
 
   useEffect(() => {
     loadRecords()
-  }, [])
+  }, [currentPage])
 
   const loadRecords = async () => {
     try {
       setError(null)
-      const data = await recordApi.list(pageSize, page * pageSize)
+      const data = await recordApi.list(pageSize, currentPage * pageSize)
       setRecords(data)
+      // 假设总数为当前页数据量（实际应从后端获取总数）
+      // 这里简单处理：如果返回的数据少于pageSize，说明是最后一页
     } catch (err) {
       setError((err as Error).message)
     }
@@ -122,7 +124,7 @@ export function ParseRecords() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-[600px]">
+          <ScrollArea className="h-[500px]">
             <div className="space-y-4">
               {(records || []).length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
@@ -186,6 +188,29 @@ export function ParseRecords() {
               )}
             </div>
           </ScrollArea>
+          {(records || []).length > 0 && (
+            <div className="flex items-center justify-center gap-2 mt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={currentPage <= 0}
+                onClick={() => setCurrentPage(currentPage - 1)}
+              >
+                上一页
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                第 {currentPage + 1} 页
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={(records || []).length < pageSize}
+                onClick={() => setCurrentPage(currentPage + 1)}
+              >
+                下一页
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

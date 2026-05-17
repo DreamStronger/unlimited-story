@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/appStore'
 import type { StructDef } from '@/services/wails'
 import { Button } from '@/components/ui/button'
@@ -17,21 +17,37 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Trash2, Copy, Download, Upload, AlertCircle, FileCode } from 'lucide-react'
 import { dataApi, clipboardApi } from '@/services/wails'
+import { Pagination } from './Pagination'
 
 export function StructManager() {
   const { structDefs, loadStructDefs, deleteStruct, setError, error } = useAppStore()
   const [searchTerm, setSearchTerm] = useState('')
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [structToDelete, setStructToDelete] = useState<StructDef | null>(null)
+  const [currentPage, setCurrentPage] = useState(0)
+  const pageSize = 10
 
   useEffect(() => {
     loadStructDefs()
   }, [loadStructDefs])
 
-  const filteredStructs = (structDefs || []).filter((s) =>
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
-    !s.kind.startsWith('anonymous') // 过滤匿名结构体和联合体
+  const filteredStructs = useMemo(() => {
+    return (structDefs || []).filter((s) =>
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
+      !s.kind.startsWith('anonymous') // 过滤匿名结构体和联合体
+    )
+  }, [structDefs, searchTerm])
+
+  const totalPages = Math.ceil(filteredStructs.length / pageSize)
+  const paginatedStructs = filteredStructs.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize
   )
+
+  // 搜索时重置页码
+  useEffect(() => {
+    setCurrentPage(0)
+  }, [searchTerm])
 
   const handleDelete = async () => {
     if (!structToDelete) return
@@ -132,16 +148,16 @@ export function StructManager() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-[600px]">
+          <ScrollArea className="h-[500px]">
             <div className="space-y-4">
-              {filteredStructs.length === 0 ? (
+              {paginatedStructs.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <FileCode className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>暂无结构体定义</p>
                   <p className="text-sm mt-2">在"码流解析"页面解析并保存结构体</p>
                 </div>
               ) : (
-                filteredStructs.map((struct) => (
+                paginatedStructs.map((struct) => (
                   <Card key={struct.id} className="p-4">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
@@ -186,6 +202,13 @@ export function StructManager() {
               )}
             </div>
           </ScrollArea>
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
+          )}
         </CardContent>
       </Card>
 

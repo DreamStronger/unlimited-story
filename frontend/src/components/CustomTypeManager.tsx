@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/appStore'
 import type { CustomType } from '@/services/wails'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Plus, Trash2, Download, Upload, AlertCircle, Layers } from 'lucide-react'
 import { customTypeApi } from '@/services/wails'
+import { Pagination } from './Pagination'
 
 export function CustomTypeManager() {
   const { customTypes, loadCustomTypes, addCustomType, deleteCustomType, error, setError } = useAppStore()
@@ -31,10 +32,21 @@ export function CustomTypeManager() {
     category: 'integer' as 'integer' | 'float' | 'binary',
     signed: true,
   })
+  const [currentPage, setCurrentPage] = useState(0)
+  const pageSize = 10
 
   useEffect(() => {
     loadCustomTypes()
   }, [loadCustomTypes])
+
+  const paginatedTypes = useMemo(() => {
+    return (customTypes || []).slice(
+      currentPage * pageSize,
+      (currentPage + 1) * pageSize
+    )
+  }, [customTypes, currentPage])
+
+  const totalPages = Math.ceil((customTypes || []).length / pageSize)
 
   const handleAddType = async () => {
     if (!newType.name.trim()) {
@@ -152,16 +164,16 @@ export function CustomTypeManager() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-[600px]">
+          <ScrollArea className="h-[500px]">
             <div className="space-y-2">
-              {(customTypes || []).length === 0 ? (
+              {paginatedTypes.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <Layers className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>暂无自定义类型</p>
                   <p className="text-sm mt-2">点击"添加类型"创建新的自定义类型</p>
                 </div>
               ) : (
-                (customTypes || []).map((type) => (
+                paginatedTypes.map((type) => (
                   <div
                     key={type.id}
                     className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"
@@ -191,6 +203,13 @@ export function CustomTypeManager() {
               )}
             </div>
           </ScrollArea>
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
+          )}
         </CardContent>
       </Card>
 
