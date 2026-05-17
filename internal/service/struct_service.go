@@ -49,6 +49,11 @@ func (s *StructService) ParseDeclarations(code string) (*ParseDeclarationsResult
 		return nil, fmt.Errorf("semantic error: %w", err)
 	}
 
+	// 4. 为每个结构体设置源代码
+	for i := range structDefs {
+		structDefs[i].Source = code
+	}
+
 	return &ParseDeclarationsResult{
 		Structs:  structDefs,
 		Typedefs: typedefDefs,

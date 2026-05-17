@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import type { ParseRecord } from '@/services/wails'
+import type { ParseRecord, ParseResult } from '@/services/wails'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -15,6 +15,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Trash2, Download, AlertCircle, History, Eye, Copy } from 'lucide-react'
 import { recordApi, dataApi, clipboardApi } from '@/services/wails'
+import { FieldTree } from './FieldTree'
 
 export function ParseRecords() {
   const [records, setRecords] = useState<ParseRecord[]>([])
@@ -198,9 +199,43 @@ export function ParseRecords() {
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="h-[60vh]">
-            <pre className="text-xs font-mono bg-muted p-4 rounded overflow-auto">
-              {selectedRecord?.result}
-            </pre>
+            {selectedRecord && (() => {
+              try {
+                const parseResult: ParseResult = JSON.parse(selectedRecord.result)
+                return (
+                  <div className="space-y-4">
+                    {/* 基本信息 */}
+                    <div className="flex flex-wrap gap-2 text-sm">
+                      <Badge variant="outline">总字节数: {parseResult.totalBytes}</Badge>
+                      <Badge variant="outline">字节序: {selectedRecord.byteOrder}</Badge>
+                      <Badge variant="outline">对齐: {selectedRecord.alignment}B</Badge>
+                      {selectedRecord.streamOffset > 0 && (
+                        <Badge variant="outline">偏移: {selectedRecord.streamOffset}</Badge>
+                      )}
+                    </div>
+                    {/* 警告信息 */}
+                    {(parseResult.warnings || []).length > 0 && (
+                      <div className="space-y-2">
+                        {(parseResult.warnings || []).map((w, i) => (
+                          <Alert key={i} variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>{w}</AlertDescription>
+                          </Alert>
+                        ))}
+                      </div>
+                    )}
+                    {/* 字段树 */}
+                    <FieldTree fields={parseResult.fields} />
+                  </div>
+                )
+              } catch {
+                return (
+                  <pre className="text-xs font-mono bg-muted p-4 rounded overflow-auto">
+                    {selectedRecord.result}
+                  </pre>
+                )
+              }
+            })()}
           </ScrollArea>
           <DialogFooter>
             <Button
@@ -208,7 +243,7 @@ export function ParseRecords() {
               onClick={() => selectedRecord && handleCopyResult(selectedRecord.result)}
             >
               <Copy className="mr-2 h-4 w-4" />
-              复制结果
+              复制JSON
             </Button>
             <Button onClick={() => setDetailDialogOpen(false)}>关闭</Button>
           </DialogFooter>
