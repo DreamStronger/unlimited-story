@@ -44,7 +44,7 @@ func TestParser_ParseAll(t *testing.T) {
 		{
 			name:      "pointer",
 			input:     "struct Node { int value; struct Node* next; };",
-			wantDecls: 2, // forward declaration + actual struct
+			wantDecls: 1,
 			wantErr:   false,
 		},
 	}
@@ -125,17 +125,17 @@ func TestParser_FieldParsing(t *testing.T) {
 		{
 			name:       "single field",
 			input:      "struct Test { int x; };",
-			wantFields: 0, // Fields are parsed during semantic analysis
+			wantFields: 1,
 		},
 		{
 			name:       "multiple fields",
 			input:      "struct Test { int x; int y; int z; };",
-			wantFields: 0, // Fields are parsed during semantic analysis
+			wantFields: 3,
 		},
 		{
 			name:       "nested struct",
 			input:      "struct Outer { struct Inner { int a; } inner; int b; };",
-			wantFields: 0, // Fields are parsed during semantic analysis
+			wantFields: 2,
 		},
 	}
 

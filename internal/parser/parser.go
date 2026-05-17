@@ -70,9 +70,15 @@ func (p *Parser) parseStructOrUnion() (*StructDecl, error) {
 
 	// 解析名称（可能为空，表示匿名）
 	name := ""
-	if p.current.Type == TokenIdentifier && p.peek().Type != TokenLBrace {
-		name = p.current.Value
-		p.advance()
+	// 如果当前是标识符，检查下一个是否是 { 或 ;
+	// struct A { ... }  -> name = "A", next = "{"
+	// struct A;         -> name = "A", next = ";" (前向声明)
+	if p.current.Type == TokenIdentifier {
+		peekType := p.peek().Type
+		if peekType == TokenLBrace || peekType == TokenSemicolon {
+			name = p.current.Value
+			p.advance()
+		}
 	}
 
 	// 检查是否为前向声明（只有名称，没有定义）
