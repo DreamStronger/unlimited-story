@@ -160,7 +160,7 @@ export function StructManager() {
                             创建时间: {new Date(struct.createdAt).toLocaleString()}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate max-w-[400px]">
                           {struct.source.replace(/\s+/g, ' ')}
                         </p>
                       </div>
