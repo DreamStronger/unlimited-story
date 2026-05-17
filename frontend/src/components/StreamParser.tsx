@@ -9,10 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { AlertCircle, Play, Upload, Copy, CheckCircle2 } from 'lucide-react'
+import { AlertCircle, Play, Upload, Copy, CheckCircle2, Save, Bookmark } from 'lucide-react'
 import Editor from '@monaco-editor/react'
 import { FieldTree } from './FieldTree'
-import { parseApi, clipboardApi } from '@/services/wails'
+import { parseApi, clipboardApi, recordApi } from '@/services/wails'
 
 export function StreamParser() {
   const {
@@ -33,6 +33,7 @@ export function StreamParser() {
     setByteOrder,
     setAlignment,
     parseStream,
+    saveCurrentStruct,
     setError,
   } = useAppStore()
 
@@ -85,6 +86,29 @@ export function StreamParser() {
     }
   }
 
+  const handleSaveRecord = async () => {
+    if (!parseResult || !selectedStructId) return
+    
+    const selectedStruct = parsedStructs.find(s => s.id === selectedStructId)
+    if (!selectedStruct) return
+
+    try {
+      await recordApi.save(
+        parseResult,
+        selectedStructId,
+        selectedStruct.name,
+        hexInput,
+        streamOffset,
+        byteOrder,
+        alignment,
+      )
+      setCopySuccess(true)
+      setTimeout(() => setCopySuccess(false), 2000)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
   return (
     <div className="container mx-auto p-6 space-y-6">
       {/* 错误提示 */}
@@ -125,10 +149,20 @@ export function StreamParser() {
               }}
             />
           </div>
-          <Button onClick={handleParseCode} disabled={isLoading}>
-            <Play className="mr-2 h-4 w-4" />
-            解析结构体
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={handleParseCode} disabled={isLoading}>
+              <Play className="mr-2 h-4 w-4" />
+              解析结构体
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={saveCurrentStruct} 
+              disabled={isLoading || !selectedStructId}
+            >
+              <Save className="mr-2 h-4 w-4" />
+              保存结构体
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -269,19 +303,25 @@ export function StreamParser() {
                   结构体: {parseResult.structName} | 总字节数: {parseResult.totalBytes}
                 </CardDescription>
               </div>
-              <Button variant="outline" size="sm" onClick={handleCopyResult}>
-                {copySuccess ? (
-                  <>
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                    已复制
-                  </>
-                ) : (
-                  <>
-                    <Copy className="mr-2 h-4 w-4" />
-                    复制结果
-                  </>
-                )}
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={handleSaveRecord}>
+                  <Bookmark className="mr-2 h-4 w-4" />
+                  保存记录
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleCopyResult}>
+                  {copySuccess ? (
+                    <>
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                      已复制
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="mr-2 h-4 w-4" />
+                      复制结果
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
