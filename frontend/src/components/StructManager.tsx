@@ -160,9 +160,9 @@ export function StructManager() {
                             创建时间: {new Date(struct.createdAt).toLocaleString()}
                           </span>
                         </div>
-                        <code className="block text-xs bg-muted p-2 rounded overflow-x-auto whitespace-pre font-mono">
-                          {struct.source}
-                        </code>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {struct.source.replace(/\s+/g, ' ')}
+                        </p>
                       </div>
                       <div className="flex gap-2 ml-4">
                         <Button
