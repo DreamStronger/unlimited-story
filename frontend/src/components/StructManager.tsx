@@ -17,7 +17,6 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Trash2, Copy, Download, Upload, AlertCircle, FileCode } from 'lucide-react'
 import { dataApi, clipboardApi } from '@/services/wails'
-import Editor from '@monaco-editor/react'
 
 export function StructManager() {
   const { structDefs, loadStructDefs, deleteStruct, setError, error } = useAppStore()
@@ -161,31 +160,9 @@ export function StructManager() {
                             创建时间: {new Date(struct.createdAt).toLocaleString()}
                           </span>
                         </div>
-                        <div className="border rounded-md overflow-hidden">
-                          <Editor
-                            height="120px"
-                            defaultLanguage="c"
-                            theme="vs"
-                            value={struct.source}
-                            options={{
-                              minimap: { enabled: false },
-                              fontSize: 12,
-                              lineNumbers: 'off',
-                              scrollBeyondLastLine: false,
-                              automaticLayout: true,
-                              readOnly: true,
-                              folding: false,
-                              glyphMargin: false,
-                              lineDecorationsWidth: 0,
-                              lineNumbersMinChars: 0,
-                              renderLineHighlight: 'none',
-                              scrollbar: {
-                                vertical: 'hidden',
-                                horizontal: 'auto',
-                              },
-                            }}
-                          />
-                        </div>
+                        <code className="block text-xs bg-muted p-2 rounded overflow-x-auto whitespace-pre font-mono">
+                          {struct.source}
+                        </code>
                       </div>
                       <div className="flex gap-2 ml-4">
                         <Button
