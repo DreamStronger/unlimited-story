@@ -64,6 +64,29 @@ func TestHexValidator_ValidateAndClean(t *testing.T) {
 			wantErr: false, // Odd length is auto-padded with leading 0
 			want:    []byte{0x01, 0x23},
 		},
+		{
+			name:    "hex with comment lines",
+			input:   "# This is a comment\n01 02 03 04\n# Another comment\n05 06",
+			wantErr: false,
+			want:    []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06},
+		},
+		{
+			name:    "only comment lines",
+			input:   "# Comment 1\n# Comment 2\n# Comment 3",
+			wantErr: false, // Only comments returns empty bytes
+			want:    []byte{},
+		},
+		{
+			name:    "comment with garbled text",
+			input:   "# 乱码注释 - 测试\n01 02 03 04\n# 更多乱码",
+			wantErr: false,
+			want:    []byte{0x01, 0x02, 0x03, 0x04},
+		},
+		{
+			name:    "garbled text not in comment",
+			input:   "01 02 乱码 03",
+			wantErr: true, // Non-ASCII characters outside comments should error
+		},
 	}
 
 	for _, tt := range tests {

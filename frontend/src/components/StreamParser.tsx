@@ -215,7 +215,7 @@ export function StreamParser() {
             <CardHeader>
               <CardTitle>码流输入</CardTitle>
               <CardDescription>
-                输入 16 进制码流（支持空格、0x 前缀，会自动清理）
+                输入 16 进制码流（支持空格、0x 前缀，支持 # 注释行，会自动清理）
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
