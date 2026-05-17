@@ -111,7 +111,7 @@ func (db *Database) initSchema() error {
 	-- 初始化默认配置
 	INSERT OR IGNORE INTO config (key, value) VALUES 
 		('default_byte_order', 'big'),
-		('default_alignment', 'auto'),
+		('default_alignment', '1'),
 		('theme', 'light');
 	`
 

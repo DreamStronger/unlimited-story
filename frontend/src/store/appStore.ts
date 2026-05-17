@@ -55,7 +55,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   hexInput: '',
   streamOffset: 0,
   byteOrder: 'big',
-  alignment: 'auto',
+  alignment: '1',
   parseResult: null,
 
   customTypes: [],
