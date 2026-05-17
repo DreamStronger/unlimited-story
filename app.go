@@ -24,6 +24,7 @@ type App struct {
 	customTypeSvc  *service.CustomTypeService
 	typedefService *service.TypedefService
 	recordService  *service.RecordService
+	customTypeRepo *database.CustomTypeRepo
 }
 
 // NewApp 创建应用实例
@@ -49,6 +50,7 @@ func (a *App) startup(ctx context.Context) {
 	typedefRepo := database.NewTypedefRepo(db)
 	recordRepo := database.NewRecordRepo(db)
 
+	a.customTypeRepo = customTypeRepo
 	a.structService = service.NewStructService(structRepo, customTypeRepo, typedefRepo)
 	a.parseService = service.NewParseService()
 	a.customTypeSvc = service.NewCustomTypeService(customTypeRepo)
@@ -184,7 +186,11 @@ func (a *App) OpenFileDialog() (string, error) {
 // AddCustomType 添加自定义类型
 func (a *App) AddCustomType(name string, byteSize int, category string, signed bool) error {
 	_, err := a.customTypeSvc.Add(name, byteSize, category, signed)
-	return err
+	if err != nil {
+		return err
+	}
+	// 刷新 StructService 中的自定义类型缓存
+	return a.structService.RefreshCustomTypes(a.customTypeRepo)
 }
 
 // GetCustomTypes 获取自定义类型列表
@@ -194,12 +200,22 @@ func (a *App) GetCustomTypes() ([]model.CustomType, error) {
 
 // UpdateCustomType 更新自定义类型
 func (a *App) UpdateCustomType(id string, name string, byteSize int, category string, signed bool) error {
-	return a.customTypeSvc.Update(id, name, byteSize, category, signed)
+	err := a.customTypeSvc.Update(id, name, byteSize, category, signed)
+	if err != nil {
+		return err
+	}
+	// 刷新 StructService 中的自定义类型缓存
+	return a.structService.RefreshCustomTypes(a.customTypeRepo)
 }
 
 // DeleteCustomType 删除自定义类型
 func (a *App) DeleteCustomType(id string) error {
-	return a.customTypeSvc.Delete(id)
+	err := a.customTypeSvc.Delete(id)
+	if err != nil {
+		return err
+	}
+	// 刷新 StructService 中的自定义类型缓存
+	return a.structService.RefreshCustomTypes(a.customTypeRepo)
 }
 
 // ImportCustomTypes 导入自定义类型（批量）
