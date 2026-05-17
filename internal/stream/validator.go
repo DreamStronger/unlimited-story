@@ -34,9 +34,9 @@ func (v *HexValidator) ValidateAndClean(input string) ([]byte, error) {
 		}
 	}
 
-	// 4. 长度必须是偶数
+	// 4. 长度必须是偶数，奇数则在前面补0
 	if len(input)%2 != 0 {
-		return nil, fmt.Errorf("hex string length must be even, got %d", len(input))
+		input = "0" + input
 	}
 
 	// 5. 转换为字节

@@ -78,8 +78,8 @@ export function ParseDeclarations(arg1) {
   return window['go']['main']['App']['ParseDeclarations'](arg1);
 }
 
-export function ParseHexStream(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['main']['App']['ParseHexStream'](arg1, arg2, arg3, arg4, arg5);
+export function ParseHexStream(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['ParseHexStream'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function SaveExportedResult(arg1, arg2) {

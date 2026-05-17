@@ -40,6 +40,7 @@ func (d *FieldDecl) GetLine() int { return d.Line }
 type TypedefDecl struct {
 	Name       string    // typedef 名称
 	TargetName string    // 目标类型名称
+	TypeSpec   *TypeSpec // 完整的类型信息（包括匿名结构体）
 	Line       int
 }
 

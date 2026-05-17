@@ -1,6 +1,7 @@
 package stream
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/yourusername/toolbox/internal/model"
@@ -14,8 +15,9 @@ func NewResultBuilder() *ResultBuilder {
 	return &ResultBuilder{}
 }
 
-// BuildTree 构建树形结果
+// BuildTree 构建树形结果（带超时控制）
 func (b *ResultBuilder) BuildTree(
+	ctx context.Context,
 	data []byte,
 	structDef model.StructDef,
 	parser *FieldParser,
@@ -24,6 +26,14 @@ func (b *ResultBuilder) BuildTree(
 	result := model.ParseResult{
 		StructName: structDef.Name,
 		TotalBytes: len(data),
+		Warnings:   []string{}, // 初始化为空数组，避免 JSON null
+		Fields:     []model.FieldResult{},
+	}
+
+	// 检查 context 是否已取消
+	if ctx.Err() != nil {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("parse timeout or cancelled: %v", ctx.Err()))
+		return result
 	}
 
 	// 检查数据是否足够
@@ -35,10 +45,16 @@ func (b *ResultBuilder) BuildTree(
 
 	// 解析每个字段
 	for _, field := range structDef.Fields {
+		// 检查 context 是否已取消
+		if ctx.Err() != nil {
+			result.Warnings = append(result.Warnings, "parse timeout or cancelled")
+			break
+		}
+
 		// 计算绝对偏移量（加上码流偏移）
 		absoluteOffset := field.Offset + streamOffset
 
-		fieldResult := parser.ParseField(data, field, field.Offset)
+		fieldResult := parser.ParseField(ctx, data, field, field.Offset)
 
 		// 更新偏移量为绝对偏移
 		fieldResult.Offset = absoluteOffset
@@ -53,8 +69,9 @@ func (b *ResultBuilder) BuildTree(
 	return result
 }
 
-// BuildMultipleInstances 构建多个实例的结果（循环解析）
+// BuildMultipleInstances 构建多个实例的结果（循环解析，带超时控制）
 func (b *ResultBuilder) BuildMultipleInstances(
+	ctx context.Context,
 	data []byte,
 	structDef model.StructDef,
 	parser *FieldParser,
@@ -65,16 +82,26 @@ func (b *ResultBuilder) BuildMultipleInstances(
 	currentOffset := streamOffset
 
 	for currentOffset+structSize <= len(data) {
+		// 检查 context 是否已取消
+		if ctx.Err() != nil {
+			// 添加超时警告
+			if len(results) > 0 {
+				results[len(results)-1].Warnings = append(results[len(results)-1].Warnings,
+					fmt.Sprintf("parse timeout or cancelled: %v", ctx.Err()))
+			}
+			break
+		}
+
 		chunk := data[currentOffset : currentOffset+structSize]
-		result := b.BuildTree(chunk, structDef, parser, currentOffset)
+		result := b.BuildTree(ctx, chunk, structDef, parser, currentOffset)
 		results = append(results, result)
 		currentOffset += structSize
 	}
 
 	// 处理剩余数据
-	if currentOffset < len(data) {
+	if currentOffset < len(data) && ctx.Err() == nil {
 		chunk := data[currentOffset:]
-		result := b.BuildTree(chunk, structDef, parser, currentOffset)
+		result := b.BuildTree(ctx, chunk, structDef, parser, currentOffset)
 		result.Warnings = append(result.Warnings,
 			fmt.Sprintf("remaining %d bytes (partial struct)", len(data)-currentOffset))
 		results = append(results, result)

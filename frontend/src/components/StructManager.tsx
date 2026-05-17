@@ -29,7 +29,8 @@ export function StructManager() {
   }, [loadStructDefs])
 
   const filteredStructs = (structDefs || []).filter((s) =>
-    s.name.toLowerCase().includes(searchTerm.toLowerCase())
+    s.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
+    !s.kind.startsWith('anonymous') // 过滤匿名结构体和联合体
   )
 
   const handleDelete = async () => {

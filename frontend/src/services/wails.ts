@@ -66,12 +66,13 @@ export const structApi = {
 export const parseApi = {
   parse: async (
     hexInput: string,
-    structId: string,
+    structDefsJson: string,
+    targetStructId: string,
     byteOrder: string,
     alignment: string,
     streamOffset: number,
   ): Promise<model.ParseResult> => {
-    return await ParseHexStream(hexInput, structId, byteOrder, alignment, streamOffset)
+    return await ParseHexStream(hexInput, structDefsJson, targetStructId, byteOrder, alignment, streamOffset)
   },
 
   validateHex: async (input: string): Promise<string> => {

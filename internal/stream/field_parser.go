@@ -1,6 +1,7 @@
 package stream
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -15,6 +16,8 @@ type FieldParser struct {
 	alignment   int                      // 对齐字节数
 	customTypes map[string]model.CustomType // 自定义类型
 	structDefs  map[string]model.StructDef  // 结构体定义
+	depth       int                      // 当前嵌套深度
+	maxDepth    int                      // 最大嵌套深度
 }
 
 // NewFieldParser 创建字段解析器
@@ -40,24 +43,34 @@ func NewFieldParser(
 		alignment:   alignment,
 		customTypes: ctMap,
 		structDefs:  sdMap,
+		depth:       0,
+		maxDepth:    50, // 最大嵌套深度50层
 	}
 }
 
-// ParseField 解析单个字段
+// ParseField 解析单个字段（带超时控制）
 func (p *FieldParser) ParseField(
+	ctx context.Context,
 	data []byte,
 	field model.FieldDef,
 	offset int,
 ) model.FieldResult {
 	result := model.FieldResult{
-		Name:      field.Name,
-		Type:      field.Type.Name,
-		Offset:    offset,
-		ByteSize:  field.Type.ByteSize,
-		BitOffset: field.BitOffset,
-		BitWidth:  field.BitWidth,
-		IsPointer: field.IsPointer,
+		Name:         field.Name,
+		Type:         field.Type.Name,
+		Offset:       offset,
+		ByteSize:     field.Type.ByteSize,
+		BitOffset:    field.BitOffset,
+		BitWidth:     field.BitWidth,
+		IsPointer:    field.IsPointer,
 		PromotedFrom: field.PromotedFrom,
+		Children:     []model.FieldResult{}, // 初始化为空数组
+	}
+
+	// 检查 context 是否已取消
+	if ctx.Err() != nil {
+		result.Warning = fmt.Sprintf("parse timeout or cancelled: %v", ctx.Err())
+		return result
 	}
 
 	// 1. 检查数据是否足够
@@ -70,32 +83,39 @@ func (p *FieldParser) ParseField(
 	// 2. 提取原始字节
 	result.RawHex = hex.EncodeToString(data[offset : offset+field.Type.ByteSize])
 
-	// 3. 根据类型解析
-	switch field.Type.Category {
-	case "primitive":
-		result.Value = p.parsePrimitive(data[offset:], field.Type)
-	case "custom":
-		result.Value = p.parseCustomType(data[offset:], field.Type)
-	case "struct":
-		result.Children = p.parseNestedStruct(data[offset:], field)
-	case "union":
-		result.Children = p.parseUnion(data[offset:], field)
-	}
-
-	// 4. 处理数组
-	if field.ArraySize > 0 {
-		result.Value = p.parseArray(data[offset:], field)
-	}
-
-	// 5. 处理位域
-	if field.BitWidth > 0 {
-		result.Value = p.parseBitField(data[offset:], field)
-	}
-
-	// 6. 处理指针
+	// 3. 处理指针（指针字段不递归解析，只解析地址值）
 	if field.IsPointer {
 		result.IsPointer = true
 		result.Value = p.parsePointer(data[offset:], field.Type)
+		// 指针字段不继续解析子字段，直接返回
+		return result
+	}
+
+	// 4. 根据类型解析
+	// 特殊处理：结构体数组需要循环解析每个元素
+	if field.ArraySize > 0 && (field.Type.Category == "struct" || field.Type.Category == "union") {
+		result.Children = p.parseStructArray(ctx, data[offset:], field)
+	} else {
+		switch field.Type.Category {
+		case "primitive":
+			result.Value = p.parsePrimitive(data[offset:], field.Type)
+		case "custom":
+			result.Value = p.parseCustomType(data[offset:], field.Type)
+		case "struct":
+			result.Children = p.parseNestedStruct(ctx, data[offset:], field)
+		case "union":
+			result.Children = p.parseUnion(ctx, data[offset:], field)
+		}
+
+		// 5. 处理基本类型数组
+		if field.ArraySize > 0 {
+			result.Value = p.parseArray(data[offset:], field)
+		}
+	}
+
+	// 6. 处理位域
+	if field.BitWidth > 0 {
+		result.Value = p.parseBitField(data[offset:], field)
 	}
 
 	return result
@@ -245,7 +265,11 @@ func (p *FieldParser) parseBitField(data []byte, field model.FieldDef) uint64 {
 // parseArray 解析数组
 func (p *FieldParser) parseArray(data []byte, field model.FieldDef) []interface{} {
 	var result []interface{}
-	elemSize := field.Type.ByteSize
+	// 数组总大小 / 元素个数 = 单个元素大小
+	elemSize := field.Type.ByteSize / field.ArraySize
+	if elemSize == 0 {
+		elemSize = 1 // 防止除零错误
+	}
 
 	for i := 0; i < field.ArraySize; i++ {
 		offset := i * elemSize
@@ -272,34 +296,176 @@ func (p *FieldParser) parsePointer(data []byte, fieldType model.FieldType) strin
 	return fmt.Sprintf("0x%s", hex.EncodeToString(data[:fieldType.ByteSize]))
 }
 
-// parseNestedStruct 解析嵌套结构体
-func (p *FieldParser) parseNestedStruct(data []byte, field model.FieldDef) []model.FieldResult {
+// parseNestedStruct 解析嵌套结构体（带超时控制）
+func (p *FieldParser) parseNestedStruct(ctx context.Context, data []byte, field model.FieldDef) []model.FieldResult {
 	structDef, ok := p.structDefs[field.NestedRef]
 	if !ok {
-		return nil
+		return []model.FieldResult{}
 	}
 
-	var results []model.FieldResult
+	// 检查嵌套深度（防止无限递归）
+	if p.depth >= p.maxDepth {
+		return []model.FieldResult{
+			{
+				Name:   field.Name,
+				Type:   structDef.Name,
+				Offset: 0,
+				Warning: "maximum nesting depth reached",
+			},
+		}
+	}
+
+	// 检查 context 是否已取消
+	if ctx.Err() != nil {
+		return []model.FieldResult{
+			{
+				Name:   field.Name,
+				Type:   structDef.Name,
+				Offset: 0,
+				Warning: fmt.Sprintf("parse timeout or cancelled: %v", ctx.Err()),
+			},
+		}
+	}
+
+	// 增加深度
+	p.depth++
+	defer func() { p.depth-- }()
+
+	results := make([]model.FieldResult, 0, len(structDef.Fields))
 	for _, nestedField := range structDef.Fields {
-		result := p.ParseField(data, nestedField, nestedField.Offset)
+		// 检查 context 是否已取消
+		if ctx.Err() != nil {
+			// 添加超时警告并停止解析
+			results = append(results, model.FieldResult{
+				Name:   nestedField.Name,
+				Type:   nestedField.Type.Name,
+				Offset: nestedField.Offset,
+				Warning: "parse timeout or cancelled",
+			})
+			break
+		}
+
+		result := p.ParseField(ctx, data, nestedField, nestedField.Offset)
 		results = append(results, result)
 	}
 
 	return results
 }
 
-// parseUnion 解析联合体
-func (p *FieldParser) parseUnion(data []byte, field model.FieldDef) []model.FieldResult {
+// parseUnion 解析联合体（带超时控制）
+func (p *FieldParser) parseUnion(ctx context.Context, data []byte, field model.FieldDef) []model.FieldResult {
 	structDef, ok := p.structDefs[field.NestedRef]
 	if !ok {
-		return nil
+		return []model.FieldResult{} // 返回空数组而不是 nil
 	}
 
-	var results []model.FieldResult
+	// 检查嵌套深度（防止无限递归）
+	if p.depth >= p.maxDepth {
+		return []model.FieldResult{
+			{
+				Name:   field.Name,
+				Type:   structDef.Name,
+				Offset: 0,
+				Warning: "maximum nesting depth reached",
+			},
+		}
+	}
+
+	// 检查 context 是否已取消
+	if ctx.Err() != nil {
+		return []model.FieldResult{
+			{
+				Name:   field.Name,
+				Type:   structDef.Name,
+				Offset: 0,
+				Warning: fmt.Sprintf("parse timeout or cancelled: %v", ctx.Err()),
+			},
+		}
+	}
+
+	// 增加深度
+	p.depth++
+	defer func() { p.depth-- }()
+
+	results := make([]model.FieldResult, 0, len(structDef.Fields))
 	// 联合体：所有字段共享同一偏移量
 	for _, nestedField := range structDef.Fields {
-		result := p.ParseField(data, nestedField, 0) // 联合体偏移为0
+		// 检查 context 是否已取消
+		if ctx.Err() != nil {
+			results = append(results, model.FieldResult{
+				Name:   nestedField.Name,
+				Type:   nestedField.Type.Name,
+				Offset: 0,
+				Warning: "parse timeout or cancelled",
+			})
+			break
+		}
+
+		result := p.ParseField(ctx, data, nestedField, 0) // 联合体偏移为0
 		results = append(results, result)
+	}
+
+	return results
+}
+
+// parseStructArray 解析结构体数组（带超时控制）
+func (p *FieldParser) parseStructArray(ctx context.Context, data []byte, field model.FieldDef) []model.FieldResult {
+	structDef, ok := p.structDefs[field.NestedRef]
+	if !ok {
+		return []model.FieldResult{}
+	}
+
+	// 计算单个元素大小
+	elemSize := structDef.Size
+	if elemSize == 0 {
+		return []model.FieldResult{}
+	}
+
+	results := make([]model.FieldResult, 0, field.ArraySize)
+
+	// 循环解析每个数组元素
+	for i := 0; i < field.ArraySize; i++ {
+		// 检查 context 是否已取消
+		if ctx.Err() != nil {
+			// 添加超时警告并停止解析
+			results = append(results, model.FieldResult{
+				Name:   fmt.Sprintf("[%d]", i),
+				Type:   field.Type.Name,
+				Offset: i * elemSize,
+				Warning: "parse timeout or cancelled",
+			})
+			break
+		}
+
+		elemOffset := i * elemSize
+		if elemOffset+elemSize > len(data) {
+			break
+		}
+
+		// 为每个元素创建一个虚拟字段，包含该元素的所有子字段
+		elemData := data[elemOffset:]
+		elemResult := model.FieldResult{
+			Name:     fmt.Sprintf("[%d]", i),
+			Type:     field.Type.Name,
+			Offset:   elemOffset,
+			ByteSize: elemSize,
+			RawHex:   hex.EncodeToString(elemData[:elemSize]),
+			Children: []model.FieldResult{},
+		}
+
+		// 解析该元素的所有字段
+		for _, nestedField := range structDef.Fields {
+			// 检查 context 是否已取消
+			if ctx.Err() != nil {
+				elemResult.Warning = "parse timeout or cancelled"
+				break
+			}
+
+			childResult := p.ParseField(ctx, elemData, nestedField, nestedField.Offset)
+			elemResult.Children = append(elemResult.Children, childResult)
+		}
+
+		results = append(results, elemResult)
 	}
 
 	return results

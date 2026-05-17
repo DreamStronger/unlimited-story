@@ -41,7 +41,7 @@ export function OpenFileDialog():Promise<string>;
 
 export function ParseDeclarations(arg1:string):Promise<service.ParseDeclarationsResult>;
 
-export function ParseHexStream(arg1:string,arg2:string,arg3:string,arg4:string,arg5:number):Promise<model.ParseResult>;
+export function ParseHexStream(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:number):Promise<model.ParseResult>;
 
 export function SaveExportedResult(arg1:string,arg2:string):Promise<void>;
 

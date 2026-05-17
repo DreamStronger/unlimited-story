@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -38,7 +39,6 @@ func (a *App) startup(ctx context.Context) {
 	dbPath := filepath.Join(".", "toolbox.db")
 	db, err := database.NewDatabase(dbPath)
 	if err != nil {
-		fmt.Printf("Failed to initialize database: %v\n", err)
 		return
 	}
 	a.db = db
@@ -87,33 +87,56 @@ func (a *App) DeleteStructDef(id string) error {
 
 // ========== 码流解析接口 ==========
 
-// ParseHexStream 解析16进制码流
+// ParseHexStream 解析16进制码流（支持传入结构体定义或ID，带超时控制）
 func (a *App) ParseHexStream(
 	hexInput string,
-	structId string,
+	structDefsJson string,
+	targetStructId string,
 	byteOrder string,
 	alignment string,
 	streamOffset int,
 ) (model.ParseResult, error) {
-	// 获取结构体定义
-	structDef, err := a.structService.Get(structId)
-	if err != nil {
-		return model.ParseResult{}, fmt.Errorf("struct not found: %w", err)
+	// 创建带超时的 context（默认30秒超时）
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// 解析结构体定义数组
+	var parsedStructs []model.StructDef
+	if err := json.Unmarshal([]byte(structDefsJson), &parsedStructs); err != nil {
+		return model.ParseResult{}, fmt.Errorf("invalid struct definitions JSON: %w", err)
 	}
 
-	// 获取自定义类型和结构体定义
+	// 找到目标结构体
+	var structDef *model.StructDef
+	for i := range parsedStructs {
+		if parsedStructs[i].ID == targetStructId {
+			structDef = &parsedStructs[i]
+			break
+		}
+	}
+	if structDef == nil {
+		return model.ParseResult{}, fmt.Errorf("target struct not found: %s", targetStructId)
+	}
+
+	// 获取自定义类型和数据库中的结构体定义
 	customTypes, _ := a.customTypeSvc.List()
-	structDefs, _ := a.structService.List()
+	dbStructDefs, _ := a.structService.List()
+
+	// 合并：数据库结构体 + 前端解析的结构体
+	allStructDefs := make([]model.StructDef, 0, len(dbStructDefs)+len(parsedStructs))
+	allStructDefs = append(allStructDefs, dbStructDefs...)
+	allStructDefs = append(allStructDefs, parsedStructs...)
 
 	// 解析对齐参数
 	alignInt := parseAlignment(alignment)
 
-	// 解析码流
+	// 解析码流（带超时）
 	result, err := a.parseService.Parse(
+		ctx,
 		hexInput,
 		*structDef,
 		customTypes,
-		structDefs,
+		allStructDefs,
 		byteOrder,
 		alignInt,
 		streamOffset,

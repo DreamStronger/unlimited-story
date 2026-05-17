@@ -61,7 +61,8 @@ func TestHexValidator_ValidateAndClean(t *testing.T) {
 		{
 			name:    "odd length",
 			input:   "123",
-			wantErr: true,
+			wantErr: false, // Odd length is auto-padded with leading 0
+			want:    []byte{0x01, 0x23},
 		},
 	}
 

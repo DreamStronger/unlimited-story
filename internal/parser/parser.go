@@ -55,7 +55,9 @@ func (p *Parser) parseDecl() (Decl, error) {
 
 	// struct 或 union
 	if p.match("struct") || p.match("union") {
-		return p.parseStructOrUnion()
+		kind := p.current.Value
+		p.advance()
+		return p.parseStructOrUnion(kind, false)
 	}
 
 	// 其他情况（可能是变量声明，跳过）
@@ -64,15 +66,18 @@ func (p *Parser) parseDecl() (Decl, error) {
 }
 
 // parseStructOrUnion 解析结构体或联合体
-func (p *Parser) parseStructOrUnion() (*StructDecl, error) {
-	kind := p.current.Value // "struct" 或 "union"
-	p.advance()
+// kind: "struct" 或 "union"（由调用者传入，因为 token 可能已被消费）
+// isNested: 是否作为嵌套声明（如 union { ... } u; 中的 union）
+func (p *Parser) parseStructOrUnion(kind string, isNested bool) (*StructDecl, error) {
+	// 注意：调用者可能已经消费了 "struct"/"union" token
+	// 所以这里不调用 p.advance()
 
 	// 解析名称（可能为空，表示匿名）
 	name := ""
 	// 如果当前是标识符，检查下一个是否是 { 或 ;
 	// struct A { ... }  -> name = "A", next = "{"
 	// struct A;         -> name = "A", next = ";" (前向声明)
+	// 但在嵌套模式下，当前可能是 {，所以需要检查
 	if p.current.Type == TokenIdentifier {
 		peekType := p.peek().Type
 		if peekType == TokenLBrace || peekType == TokenSemicolon {
@@ -102,12 +107,16 @@ func (p *Parser) parseStructOrUnion() (*StructDecl, error) {
 	}
 	p.expect(TokenRBrace)
 
-	// 跳过可能的变量名
-	if p.current.Type == TokenIdentifier {
-		p.advance()
-	}
+	// 只有在非嵌套模式下才跳过变量名和分号
+	// 嵌套模式下，变量名由 parseField 解析
+	if !isNested {
+		// 跳过可能的变量名
+		if p.current.Type == TokenIdentifier {
+			p.advance()
+		}
 
-	p.expect(TokenSemicolon)
+		p.expect(TokenSemicolon)
+	}
 
 	return &StructDecl{
 		Name:   name,
@@ -240,7 +249,7 @@ func (p *Parser) parseType() (*TypeSpec, error) {
 
 		// 匿名结构体/联合
 		if p.current.Type == TokenLBrace {
-			nestedDecl, err := p.parseStructOrUnion()
+			nestedDecl, err := p.parseStructOrUnion(kind, true)
 			if err != nil {
 				return nil, err
 			}
@@ -310,6 +319,7 @@ func (p *Parser) parseTypedef() (*TypedefDecl, error) {
 	return &TypedefDecl{
 		Name:       name,
 		TargetName: targetName,
+		TypeSpec:   typeSpec,
 		Line:       p.current.Line,
 	}, nil
 }

@@ -29,7 +29,7 @@ function App() {
         </header>
 
         {/* 主内容区 */}
-        <main className="container mx-auto">
+        <main className="w-screen px-4">
           <Tabs defaultValue="parser" className="w-full">
             <div className="border-b bg-white sticky top-0 z-10">
               <div className="px-6">

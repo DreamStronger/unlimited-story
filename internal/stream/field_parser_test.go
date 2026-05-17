@@ -1,6 +1,7 @@
 package stream
 
 import (
+	"context"
 	"testing"
 
 	"github.com/yourusername/toolbox/internal/model"
@@ -57,7 +58,7 @@ func TestFieldParser_ParsePrimitive(t *testing.T) {
 				},
 			}
 			
-			result := parser.ParseField(tt.data, field, 0)
+			result := parser.ParseField(context.Background(), tt.data, field, 0)
 			
 			// Check that we got some value (actual value comparison may differ based on implementation)
 			if result.Value == nil {
@@ -109,7 +110,7 @@ func TestFieldParser_ParseFloat(t *testing.T) {
 				},
 			}
 			
-			result := parser.ParseField(tt.data, field, 0)
+			result := parser.ParseField(context.Background(), tt.data, field, 0)
 			
 			// Check that we got a value
 			if result.Value == nil {
@@ -132,7 +133,7 @@ func TestFieldParser_ParseDouble(t *testing.T) {
 		},
 	}
 	
-	result := parser.ParseField(data, field, 0)
+	result := parser.ParseField(context.Background(), data, field, 0)
 	
 	// Check that we got a value
 	if result.Value == nil {
@@ -153,7 +154,7 @@ func TestFieldParser_InsufficientData(t *testing.T) {
 		},
 	}
 	
-	result := parser.ParseField(data, field, 0)
+	result := parser.ParseField(context.Background(), data, field, 0)
 	
 	if result.Warning == "" {
 		t.Error("ParseField() should return warning for insufficient data")

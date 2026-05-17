@@ -18,6 +18,7 @@ type SemanticAnalyzer struct {
 	structs     map[string]*model.StructDef
 	customTypes map[string]model.CustomType
 	typedefs     map[string]string // typedef 名称 -> 目标类型名称
+	typeCache   map[string]model.FieldType // 类型解析缓存
 }
 
 // NewSemanticAnalyzer 创建语义分析器
@@ -36,6 +37,7 @@ func NewSemanticAnalyzer(customTypes []model.CustomType, typedefs []model.Typede
 		structs:     make(map[string]*model.StructDef),
 		customTypes: ctMap,
 		typedefs:    tdMap,
+		typeCache:   make(map[string]model.FieldType),
 	}
 }
 
@@ -60,7 +62,21 @@ func (a *SemanticAnalyzer) Analyze(decls []Decl) ([]model.StructDef, []model.Typ
 				}
 			}
 		case *TypedefDecl:
-			a.typedefs[d.Name] = d.TargetName
+			// 处理 typedef
+			// 如果 typedef 的目标类型是匿名结构体/联合，需要解析并命名
+			if d.TypeSpec != nil && d.TypeSpec.NestedDecl != nil {
+				// 解析匿名结构体/联合
+				nestedDef, err := a.analyzeStructDecl(d.TypeSpec.NestedDecl)
+				if err != nil {
+					return nil, nil, err
+				}
+				// 使用 typedef 名称作为结构体名称
+				nestedDef.Name = d.Name
+				a.structs[d.Name] = nestedDef
+			} else {
+				// 普通 typedef（指向已定义类型）
+				a.typedefs[d.Name] = d.TargetName
+			}
 		}
 	}
 
@@ -80,12 +96,29 @@ func (a *SemanticAnalyzer) Analyze(decls []Decl) ([]model.StructDef, []model.Typ
 			}
 			structDefs = append(structDefs, *structDef)
 		case *TypedefDecl:
+			// typedef 已经在第一遍处理，这里只添加到返回列表
 			typedefDefs = append(typedefDefs, model.Typedef{
 				ID:         uuid.New().String(),
 				Name:       d.Name,
 				TargetName: d.TargetName,
 				CreatedAt:  formatTime(time.Now()),
 			})
+		}
+	}
+
+	// 添加所有嵌套的结构体/联合体定义（匿名定义）
+	// 这些定义在 analyzeField 中被存储到 a.structs，但没有被添加到 structDefs
+	for _, nestedDef := range a.structs {
+		// 检查是否已经在 structDefs 中（通过 ID 查找）
+		found := false
+		for _, def := range structDefs {
+			if def.ID == nestedDef.ID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			structDefs = append(structDefs, *nestedDef)
 		}
 	}
 
@@ -96,17 +129,26 @@ func (a *SemanticAnalyzer) Analyze(decls []Decl) ([]model.StructDef, []model.Typ
 func (a *SemanticAnalyzer) analyzeStructDecl(decl *StructDecl) (*model.StructDef, error) {
 	structDef := a.structs[decl.Name]
 	if structDef == nil {
+		// 根据名称是否为空设置 Kind
+		kind := decl.Kind
+		if decl.Name == "" {
+			// 匿名结构体/联合体
+			kind = "anonymous_" + decl.Kind
+		}
+
 		structDef = &model.StructDef{
 			ID:        uuid.New().String(),
 			Name:      decl.Name,
-			Kind:      decl.Kind,
+			Kind:      kind,
 			CreatedAt: formatTime(time.Now()),
 			UpdatedAt: formatTime(time.Now()),
 		}
 	}
 
 	// 解析字段
-	fields, err := a.analyzeFields(decl.Fields, 0)
+	// 对于 union，所有字段都从 offset 0 开始
+	// 对于 struct，字段按顺序排列
+	fields, err := a.analyzeFields(decl.Fields, 0, decl.Kind == "union")
 	if err != nil {
 		return nil, err
 	}
@@ -123,9 +165,15 @@ func (a *SemanticAnalyzer) analyzeStructDecl(decl *StructDecl) (*model.StructDef
 }
 
 // analyzeFields 分析字段列表
-func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int) ([]model.FieldDef, error) {
+// isUnion: 是否为联合体（union 的所有字段都从 offset 0 开始）
+func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int, isUnion bool) ([]model.FieldDef, error) {
 	var fields []model.FieldDef
 	currentOffset := baseOffset
+
+	// 位域状态跟踪
+	bitFieldOffset := 0    // 当前位域存储单元的偏移量
+	bitFieldBitsUsed := 0  // 当前存储单元已使用的位数
+	bitFieldUnitSize := 0  // 当前存储单元的大小（字节）
 
 	for _, fieldDecl := range fieldDecls {
 		fieldDef, err := a.analyzeField(fieldDecl, currentOffset)
@@ -133,10 +181,38 @@ func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int)
 			return nil, err
 		}
 
+		// 处理位域
+		if fieldDecl.BitWidth > 0 {
+			// 如果是第一个位域，或者当前存储单元不够，开始新的存储单元
+			if bitFieldUnitSize == 0 || bitFieldBitsUsed + fieldDecl.BitWidth > bitFieldUnitSize * 8 {
+				bitFieldOffset = currentOffset
+				bitFieldBitsUsed = 0
+				bitFieldUnitSize = fieldDef.Type.ByteSize
+			}
+
+			// 设置位域偏移量（共享同一个存储单元）
+			fieldDef.Offset = bitFieldOffset
+			fieldDef.BitOffset = bitFieldBitsUsed
+
+			// 更新已使用的位数
+			bitFieldBitsUsed += fieldDecl.BitWidth
+
+			// 位域不更新 currentOffset（除非超出存储单元）
+			// 简化处理：位域字段不占用额外空间，直到下一个非位域字段
+		} else {
+			// 非位域字段：重置位域状态
+			bitFieldOffset = 0
+			bitFieldBitsUsed = 0
+			bitFieldUnitSize = 0
+		}
+
 		fields = append(fields, fieldDef)
 
-		// 更新偏移量（联合体不更新）
-		if fieldDef.Type.Category != "union" {
+		// 更新偏移量
+		// 对于 union，所有字段都从 offset 0 开始，所以不更新 currentOffset
+		// 对于 struct，字段按顺序排列，需要更新 currentOffset
+		// 位域字段不更新 currentOffset（共享存储单元）
+		if !isUnion && fieldDecl.BitWidth == 0 {
 			currentOffset += fieldDef.Type.ByteSize
 		}
 	}
@@ -154,83 +230,175 @@ func (a *SemanticAnalyzer) analyzeField(fieldDecl FieldDecl, offset int) (model.
 		IsPointer: fieldDecl.IsPointer,
 	}
 
-	// 解析类型
-	fieldType, err := a.resolveType(fieldDecl.Type)
-	if err != nil {
-		return model.FieldDef{}, err
-	}
-
-	fieldDef.Type = fieldType
-
-	// 处理嵌套结构体/联合
+	// 处理嵌套结构体/联合（匿名或具名）
 	if fieldDecl.Type.NestedDecl != nil {
+		// 先解析嵌套声明
 		nestedDef, err := a.analyzeStructDecl(fieldDecl.Type.NestedDecl)
 		if err != nil {
 			return model.FieldDef{}, err
 		}
+
+		// 设置字段类型
+		category := "struct"
+		if nestedDef.Kind == "union" {
+			category = "union"
+		}
+
+		// 计算实际大小（考虑数组）
+		byteSize := nestedDef.Size
+		if fieldDecl.ArraySize > 0 {
+			byteSize = nestedDef.Size * fieldDecl.ArraySize
+		}
+
+		fieldDef.Type = model.FieldType{
+			Category:  category,
+			Name:      nestedDef.Name,
+			ByteSize:  byteSize,
+			IsForward: false,
+		}
 		fieldDef.NestedRef = nestedDef.ID
 		fieldDef.IsAnonymous = fieldDecl.Name == ""
 		a.structs[nestedDef.ID] = nestedDef
+	} else {
+		// 解析类型（非嵌套）
+		fieldType, err := a.resolveType(fieldDecl.Type)
+		if err != nil {
+			return model.FieldDef{}, err
+		}
+
+		// 计算实际大小（考虑数组）
+		if fieldDecl.ArraySize > 0 {
+			fieldType.ByteSize = fieldType.ByteSize * fieldDecl.ArraySize
+		}
+
+		// 处理指针（指针大小固定为 8 字节，64位系统）
+		if fieldDecl.IsPointer {
+			fieldType.ByteSize = 8 // 64位系统
+		}
+
+		fieldDef.Type = fieldType
+
+		// 命名结构体/联合 - 设置 NestedRef
+		if fieldType.Category == "struct" || fieldType.Category == "union" {
+			if structDef, ok := a.structs[fieldType.Name]; ok {
+				fieldDef.NestedRef = structDef.ID
+			}
+		}
 	}
 
 	return fieldDef, nil
 }
 
 // resolveType 解析类型
+// visited: 已访问的类型集合，用于检测循环引用
 func (a *SemanticAnalyzer) resolveType(typeSpec TypeSpec) (model.FieldType, error) {
+	return a.resolveTypeWithVisited(typeSpec, make(map[string]bool))
+}
+
+// resolveTypeWithVisited 带循环检测的类型解析
+func (a *SemanticAnalyzer) resolveTypeWithVisited(typeSpec TypeSpec, visited map[string]bool) (model.FieldType, error) {
+	typeName := typeSpec.Name
+
+	// 检查缓存（仅对非 typedef 递归调用使用缓存）
+	if cached, ok := a.typeCache[typeName]; ok && len(visited) == 0 {
+		return cached, nil
+	}
+
+	// 检测循环引用
+	if visited[typeName] {
+		return model.FieldType{}, fmt.Errorf("circular type reference detected: %s", typeName)
+	}
+
 	// 1. 检查基本类型
-	if basicType, ok := basicTypes[typeSpec.Name]; ok {
+	if basicType, ok := basicTypes[typeName]; ok {
 		return basicType, nil
 	}
 
 	// 2. 检查 typedef
-	if targetName, ok := a.typedefs[typeSpec.Name]; ok {
+	if targetName, ok := a.typedefs[typeName]; ok {
+		// 标记当前类型为已访问
+		visited[typeName] = true
 		// 递归解析 typedef 目标类型
-		return a.resolveType(TypeSpec{Name: targetName, Category: typeSpec.Category})
+		result, err := a.resolveTypeWithVisited(TypeSpec{Name: targetName, Category: typeSpec.Category}, visited)
+		if err != nil {
+			return model.FieldType{}, err
+		}
+		// 缓存结果（仅对顶层调用）
+		if len(visited) == 1 {
+			a.typeCache[typeName] = result
+		}
+		return result, nil
 	}
 
 	// 3. 检查自定义类型
-	if customType, ok := a.customTypes[typeSpec.Name]; ok {
-		return model.FieldType{
+	if customType, ok := a.customTypes[typeName]; ok {
+		result := model.FieldType{
 			Category: "custom",
 			Name:     customType.Name,
 			ByteSize: customType.ByteSize,
-		}, nil
+		}
+		// 缓存结果
+		if len(visited) == 0 {
+			a.typeCache[typeName] = result
+		}
+		return result, nil
 	}
 
 	// 4. 检查结构体（支持前向引用）
-	if structDef, ok := a.structs[typeSpec.Name]; ok {
+	if structDef, ok := a.structs[typeName]; ok {
 		// 如果是前向声明，返回占位符类型
 		if structDef.IsForwardDeclaration {
-			return model.FieldType{
+			result := model.FieldType{
 				Category:  "struct",
-				Name:      typeSpec.Name,
+				Name:      typeName,
 				ByteSize:  0, // 大小未知
 				IsForward: true,
-			}, nil
+			}
+			return result, nil
 		}
 
-		return model.FieldType{
-			Category:  typeSpec.Category,
-			Name:      typeSpec.Name,
+		// 根据结构体的 Kind 设置 Category
+		category := "struct"
+		if structDef.Kind == "union" {
+			category = "union"
+		}
+
+		result := model.FieldType{
+			Category:  category,
+			Name:      typeName,
 			ByteSize:  structDef.Size,
 			IsForward: false,
-		}, nil
+		}
+		// 缓存结果
+		if len(visited) == 0 {
+			a.typeCache[typeName] = result
+		}
+		return result, nil
 	}
 
-	return model.FieldType{}, fmt.Errorf("unknown type: %s", typeSpec.Name)
+	return model.FieldType{}, fmt.Errorf("unknown type: %s", typeName)
 }
 
 // flattenAnonymousFields 扁平化匿名结构体/联合的字段
+// 只有当字段名和类型名都为空时才扁平化（真正的匿名结构体/联合）
 func (a *SemanticAnalyzer) flattenAnonymousFields(fields []model.FieldDef, parentPath string) []model.FieldDef {
 	var result []model.FieldDef
 
 	for _, field := range fields {
-		// 检查是否为匿名结构体/联合
+		// 检查是否为真正的匿名结构体/联合（字段名和类型名都为空）
+		// 例如: struct { int x; int y; }; (直接嵌入，没有字段名)
+		// 不包括: union { int a; int b; } u; (有字段名 u，不应扁平化)
 		if field.Name == "" && (field.Type.Category == "struct" || field.Type.Category == "union") {
 			// 获取嵌套结构体定义
 			nestedDef, ok := a.structs[field.NestedRef]
 			if !ok {
+				continue
+			}
+
+			// 只有当类型名也为空时才扁平化（真正的匿名类型）
+			if nestedDef.Name != "" {
+				// 类型有名字（如 struct A { ... }），不应扁平化
+				result = append(result, field)
 				continue
 			}
 

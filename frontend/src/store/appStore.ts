@@ -86,7 +86,10 @@ export const useAppStore = create<AppState>((set, get) => ({
         selectedStructId: structs.length === 1 ? structs[0].id : null,
       })
     } catch (error) {
-      set({ error: (error as Error).message, isLoading: false })
+      console.error('Parse struct error:', error)
+      // Wails 返回的错误可能不是标准 Error 对象
+      const errorMsg = error instanceof Error ? error.message : String(error)
+      set({ error: errorMsg, isLoading: false })
     }
   },
 
@@ -140,7 +143,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   parseStream: async () => {
-    const { hexInput, selectedStructId, byteOrder, alignment, streamOffset } = get()
+    const { hexInput, parsedStructs, selectedStructId, byteOrder, alignment, streamOffset } = get()
     
     if (!selectedStructId) {
       set({ error: '请先选择一个结构体' })
@@ -152,15 +155,24 @@ export const useAppStore = create<AppState>((set, get) => ({
       return
     }
 
+    // 找到选中的结构体定义
+    const selectedStruct = (parsedStructs || []).find(s => s.id === selectedStructId)
+    if (!selectedStruct) {
+      set({ error: '找不到选中的结构体' })
+      return
+    }
+
     try {
       set({ isLoading: true, error: null })
       
       // 验证并清理输入
       const cleanedHex = await parseApi.validateHex(hexInput)
       
-      // 解析码流
+      // 传入所有结构体定义和目标结构体ID
+      const structDefsJson = JSON.stringify(parsedStructs || [])
       const result = await parseApi.parse(
         cleanedHex,
+        structDefsJson,
         selectedStructId,
         byteOrder,
         alignment,
