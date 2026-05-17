@@ -78,11 +78,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       set({ isLoading: true, error: null, currentStructCode: code })
       const result = await structApi.parseDeclarations(code)
+      const structs = result.Structs || []
       set({ 
-        parsedStructs: result.Structs,
+        parsedStructs: structs,
         isLoading: false,
         // 如果只有一个结构体，自动选中
-        selectedStructId: result.Structs.length === 1 ? result.Structs[0].id : null,
+        selectedStructId: structs.length === 1 ? structs[0].id : null,
       })
     } catch (error) {
       set({ error: (error as Error).message, isLoading: false })
@@ -97,7 +98,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { parsedStructs, selectedStructId } = get()
     if (!selectedStructId) return
 
-    const struct = parsedStructs.find(s => s.id === selectedStructId)
+    const struct = (parsedStructs || []).find(s => s.id === selectedStructId)
     if (!struct) return
 
     try {
