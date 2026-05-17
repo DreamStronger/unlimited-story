@@ -117,20 +117,20 @@ export function ParseRecords() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             历史记录
-            <Badge variant="secondary">{records.length} 条</Badge>
+            <Badge variant="secondary">{(records || []).length} 条</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-[600px]">
             <div className="space-y-4">
-              {records.length === 0 ? (
+              {(records || []).length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <History className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>暂无解析记录</p>
                   <p className="text-sm mt-2">在"码流解析"页面解析码流后会自动保存记录</p>
                 </div>
               ) : (
-                records.map((record) => (
+                (records || []).map((record) => (
                   <Card key={record.id} className="p-4">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">

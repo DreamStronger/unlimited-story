@@ -89,7 +89,7 @@ export function StreamParser() {
   const handleSaveRecord = async () => {
     if (!parseResult || !selectedStructId) return
     
-    const selectedStruct = parsedStructs.find(s => s.id === selectedStructId)
+    const selectedStruct = (parsedStructs || []).find(s => s.id === selectedStructId)
     if (!selectedStruct) return
 
     try {
@@ -124,8 +124,8 @@ export function StreamParser() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             结构体定义
-            {parsedStructs.length > 0 && (
-              <Badge variant="secondary">已解析 {parsedStructs.length} 个结构体</Badge>
+            {(parsedStructs || []).length > 0 && (
+              <Badge variant="secondary">已解析 {(parsedStructs || []).length} 个结构体</Badge>
             )}
           </CardTitle>
           <CardDescription>
@@ -167,7 +167,7 @@ export function StreamParser() {
       </Card>
 
       {/* 结构体选择 */}
-      {parsedStructs.length > 0 && (
+      {(parsedStructs || []).length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>选择目标结构体</CardTitle>
@@ -181,7 +181,7 @@ export function StreamParser() {
                 <SelectValue placeholder="请选择结构体" />
               </SelectTrigger>
               <SelectContent>
-                {parsedStructs.map((s) => (
+                {(parsedStructs || []).map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name} ({s.size} 字节, {s.kind})
                   </SelectItem>

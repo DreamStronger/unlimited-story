@@ -148,20 +148,20 @@ export function CustomTypeManager() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             已定义的类型
-            <Badge variant="secondary">{customTypes.length} 个</Badge>
+            <Badge variant="secondary">{(customTypes || []).length} 个</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-[600px]">
             <div className="space-y-2">
-              {customTypes.length === 0 ? (
+              {(customTypes || []).length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <Layers className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>暂无自定义类型</p>
                   <p className="text-sm mt-2">点击"添加类型"创建新的自定义类型</p>
                 </div>
               ) : (
-                customTypes.map((type) => (
+                (customTypes || []).map((type) => (
                   <div
                     key={type.id}
                     className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"

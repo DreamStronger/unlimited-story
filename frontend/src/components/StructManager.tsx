@@ -28,7 +28,7 @@ export function StructManager() {
     loadStructDefs()
   }, [loadStructDefs])
 
-  const filteredStructs = structDefs.filter((s) =>
+  const filteredStructs = (structDefs || []).filter((s) =>
     s.name.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
