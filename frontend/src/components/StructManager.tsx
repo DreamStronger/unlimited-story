@@ -152,7 +152,7 @@ export function StructManager() {
                             <Badge variant="outline">前向引用</Badge>
                           )}
                         </div>
-                        <div className="flex gap-4 text-sm text-muted-foreground mb-2">
+                        <div className="flex gap-4 text-sm text-muted-foreground">
                           <span>大小: {struct.size} 字节</span>
                           <span>对齐: {struct.alignment} 字节</span>
                           <span>字段数: {struct.fields.length}</span>
@@ -160,9 +160,6 @@ export function StructManager() {
                             创建时间: {new Date(struct.createdAt).toLocaleString()}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground truncate max-w-[400px]">
-                          {struct.source.replace(/\s+/g, ' ')}
-                        </p>
                       </div>
                       <div className="flex gap-2 ml-4">
                         <Button
