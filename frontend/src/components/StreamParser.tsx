@@ -151,7 +151,7 @@ export function StreamParser() {
             <CardContent className="space-y-4">
               <div className="border rounded-md overflow-hidden">
                 <Editor
-                  height="300px"
+                  height="350px"
                   defaultLanguage="c"
                   theme="vs"
                   value={editorCode}
@@ -165,7 +165,22 @@ export function StreamParser() {
                   }}
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-end">
+                <div className="flex-1 space-y-2">
+                  <Label>字节对齐</Label>
+                  <Select value={alignment} onValueChange={(v) => setAlignment(v as any)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">自动对齐</SelectItem>
+                      <SelectItem value="1">1 字节对齐（紧凑）</SelectItem>
+                      <SelectItem value="2">2 字节对齐</SelectItem>
+                      <SelectItem value="4">4 字节对齐</SelectItem>
+                      <SelectItem value="8">8 字节对齐</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Button onClick={handleParseCode} disabled={isLoading}>
                   {isLoading ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -191,41 +206,24 @@ export function StreamParser() {
             <CardHeader>
               <CardTitle>选择目标结构体</CardTitle>
               <CardDescription>
-                选择用于解析码流的结构体，并设置字节对齐方式
+                选择用于解析码流的结构体
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>结构体</Label>
-                  <Select value={selectedStructId || ''} onValueChange={selectStruct}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="请选择结构体" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(parsedStructs || []).filter(s => !s.kind.startsWith('anonymous')).map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name} ({s.size} 字节, {s.kind})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>字节对齐</Label>
-                  <Select value={alignment} onValueChange={(v) => setAlignment(v as any)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">自动对齐</SelectItem>
-                      <SelectItem value="1">1 字节对齐（紧凑）</SelectItem>
-                      <SelectItem value="2">2 字节对齐</SelectItem>
-                      <SelectItem value="4">4 字节对齐</SelectItem>
-                      <SelectItem value="8">8 字节对齐</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-2">
+                <Label>结构体</Label>
+                <Select value={selectedStructId || ''} onValueChange={selectStruct}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="请选择结构体" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(parsedStructs || []).filter(s => !s.kind.startsWith('anonymous')).map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} ({s.size} 字节, {s.kind})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </CardContent>
           </Card>
@@ -318,7 +316,7 @@ export function StreamParser() {
         </div>
 
         {/* 右侧：解析结果 */}
-        <div className="flex-1 min-w-0 sticky top-6" style={{ height: '1200px' }}>
+        <div className="flex-1 min-w-0 sticky top-6" style={{ height: '1300px' }}>
           {parseResult ? (
             <Card className="h-full flex flex-col">
               <CardHeader className="flex-shrink-0">

@@ -113,8 +113,9 @@ func TestComplexStructIntegration(t *testing.T) {
 	totalFields := countFields(result.Fields)
 	t.Logf("Total fields (including nested): %d", totalFields)
 
-	// 合理的字段数量应该小于 10000
-	if totalFields > 10000 {
+	// 合理的字段数量应该小于 50000
+	// 注意：基本类型数组现在会生成子节点，所以字段数量会大幅增加
+	if totalFields > 50000 {
 		t.Errorf("Too many fields: %d (possible infinite recursion)", totalFields)
 	}
 }

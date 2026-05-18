@@ -334,6 +334,15 @@ func (a *SemanticAnalyzer) getTypeAlignment(fieldDef model.FieldDef) int {
 		return 8
 	}
 
+	// 数组：对齐值 = 元素类型的对齐值（而不是数组整体大小）
+	if fieldDef.ArraySize > 0 {
+		// 创建一个临时字段，去掉数组属性，获取元素类型的对齐值
+		elementField := fieldDef
+		elementField.ArraySize = 0
+		elementField.Type.ByteSize = fieldDef.Type.ByteSize / fieldDef.ArraySize
+		return a.getTypeAlignment(elementField)
+	}
+
 	// 基本类型：对齐值 = 大小（但不超过 8）
 	if fieldDef.Type.Category == "primitive" {
 		align := fieldDef.Type.ByteSize
