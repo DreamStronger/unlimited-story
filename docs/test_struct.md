@@ -77,24 +77,24 @@ typedef struct ComplexStruct {
 ### 大端序码流 (128个十六进制字符 = 64字节)
 
 ```
-112233445566778899AABBCCDDEEFFABCDEF01123456789ABCDEF0112233445660000778899AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+11002233445566778899AABBCCDDEEFFABCDEF01123456789ABCDEF01122334455660000778899AAFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
 ```
 
 ### 格式化展示
 
 ```
-11                                          - byte1 = 0x11
+11 00                                       - byte1=0x11, reserved=0x00
 22 33                                       - word1 = 0x2233
 44 55 66 77                                 - dword1 = 0x44556677
 88 99 AA BB CC DD EE FF                     - qword1 = 0x8899AABBCCDDEEFF
 AB CD EF 01                                 - 位域: bit1=0xA, bit2=0xBCD, bit3=0xEF01
 12 34 56 78                                 - arr1 = [0x12, 0x34, 0x56, 0x78]
 9A BC DE F0                                 - arr2 = [0x9ABC, 0xDEF0]
-11 22 33 44 55 66                           - nested: inner1=0x1122, inner2=0x33445566
-00 00                                       - padding
+11 22                                       - nested.inner1 = 0x1122
+33 44 55 66                                 - nested.inner2 = 0x33445566
+00 00                                       - padding (2 bytes)
 77 88 99 AA                                 - uni.u32 = 0x778899AA
-FF FF FF FF FF FF FF FF FF FF FF FF         - padding[24]
-FF FF FF FF FF FF FF FF FF FF FF
+FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF  - padding[24]
 ```
 
 ## 预期解析结果
