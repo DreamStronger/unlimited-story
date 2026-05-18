@@ -95,6 +95,9 @@ func (p *FieldParser) ParseField(
 	// 特殊处理：结构体数组需要循环解析每个元素
 	if field.ArraySize > 0 && (field.Type.Category == "struct" || field.Type.Category == "union") {
 		result.Children = p.parseStructArray(ctx, data[offset:], field)
+	} else if field.ArraySize > 0 && field.Type.Category == "custom" {
+		// 自定义类型数组：生成 children，让前端可以展开查看每个元素
+		result.Children = p.parseCustomTypeArray(ctx, data[offset:], field)
 	} else {
 		switch field.Type.Category {
 		case "primitive":
@@ -481,6 +484,49 @@ func (p *FieldParser) parseStructArray(ctx context.Context, data []byte, field m
 
 			childResult := p.ParseField(ctx, elemData, nestedField, nestedField.Offset)
 			elemResult.Children = append(elemResult.Children, childResult)
+		}
+
+		results = append(results, elemResult)
+	}
+
+	return results
+}
+
+// parseCustomTypeArray 解析自定义类型数组（生成 children，让前端可以展开）
+func (p *FieldParser) parseCustomTypeArray(ctx context.Context, data []byte, field model.FieldDef) []model.FieldResult {
+	// 计算单个元素大小
+	elemSize := field.Type.ByteSize / field.ArraySize
+	if elemSize == 0 {
+		return []model.FieldResult{}
+	}
+
+	results := make([]model.FieldResult, 0, field.ArraySize)
+
+	for i := 0; i < field.ArraySize; i++ {
+		// 检查 context 是否已取消
+		if ctx.Err() != nil {
+			results = append(results, model.FieldResult{
+				Name:     fmt.Sprintf("[%d]", i),
+				Type:     field.Type.Name,
+				Offset:   i * elemSize,
+				Warning:  "parse timeout or cancelled",
+			})
+			break
+		}
+
+		elemOffset := i * elemSize
+		if elemOffset+elemSize > len(data) {
+			break
+		}
+
+		elemData := data[elemOffset:]
+		elemResult := model.FieldResult{
+			Name:     fmt.Sprintf("[%d]", i),
+			Type:     field.Type.Name,
+			Offset:   elemOffset,
+			ByteSize: elemSize,
+			RawHex:   hex.EncodeToString(elemData[:elemSize]),
+			Value:    p.parseCustomType(elemData, field.Type),
 		}
 
 		results = append(results, elemResult)

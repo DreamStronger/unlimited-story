@@ -33,13 +33,13 @@ interface FieldItemProps {
 }
 
 function FieldItem({ field, depth, parentType, maxDepth = 20 }: FieldItemProps) {
-  // 判断是否是大数组（支持两种类型：基本类型数组和结构体数组）
-  const isArrayValue = Array.isArray(field.value)
-  // 结构体数组：子元素名称为 "[0]", "[1]" 等格式
-  const isStructArray = (field.children || []).length > 0 &&
+  // 判断是否是大数组（支持三种类型：基本类型数组、自定义类型数组、结构体数组）
+  // 数组类型判断：优先检查 children（自定义类型数组、结构体数组），再检查 value（基本类型数组）
+  const isChildArray = (field.children || []).length > 0 &&
     field.children[0]?.name?.startsWith('[')
-  const arrayLength = isArrayValue ? field.value.length :
-    (isStructArray ? field.children.length : 0)
+  const isArrayValue = !isChildArray && Array.isArray(field.value)
+  const arrayLength = isChildArray ? field.children.length :
+    (isArrayValue ? field.value.length : 0)
   const isLargeArray = arrayLength > 10 // 大于10个元素认为是大数组
 
   // 大数组默认折叠，非大数组根据深度决定
@@ -254,8 +254,8 @@ function FieldItem({ field, depth, parentType, maxDepth = 20 }: FieldItemProps) 
                 </div>
               )
             })}
-            {/* 结构体数组 */}
-            {isStructArray && (field.children || []).map((child: FieldResult, i: number) => {
+            {/* 自定义类型数组、结构体数组 */}
+            {isChildArray && (field.children || []).map((child: FieldResult, i: number) => {
               const displayValue = child.children && child.children.length > 0
                 ? `{${child.children.length} fields}`
                 : formatValue(child.value, child.type, false, child.rawHex)
