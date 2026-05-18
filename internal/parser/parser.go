@@ -254,6 +254,8 @@ func (p *Parser) parseType() (*TypeSpec, error) {
 			if err != nil {
 				return nil, err
 			}
+			// 将结构体标签名赋给 nestedDecl（parseStructOrUnion 在 isNested 模式下不解析名称）
+			nestedDecl.Name = nestedName
 			return &TypeSpec{
 				Category:   kind,
 				Name:       nestedName,

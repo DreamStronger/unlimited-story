@@ -63,7 +63,7 @@ function FieldItem({ field, depth, parentType, maxDepth = 20 }: FieldItemProps) 
   }
 
   // 格式化值显示
-  const formatValue = (value: any, type: string, showFullArray: boolean = false): string => {
+  const formatValue = (value: any, type: string, showFullArray: boolean = false, rawHex?: string): string => {
     if (value === null || value === undefined) return '-'
     if (Array.isArray(value)) {
       // 大数组默认只显示摘要
@@ -80,10 +80,17 @@ function FieldItem({ field, depth, parentType, maxDepth = 20 }: FieldItemProps) 
     }
     if (typeof value === 'number') {
       // 对于整数类型，同时显示十进制和十六进制
-      if (type.includes('int') || type.includes('char') || type.includes('short') || type.includes('long')) {
-        const byteSize = type.includes('64') ? 8 : type.includes('long') && !type.includes('long long') ? 4 :
-          type.includes('32') || type.includes('int') && !type.includes('8') && !type.includes('16') && !type.includes('64') ? 4 :
-          type.includes('16') || type.includes('short') ? 2 : 1
+      if (type.includes('int') || type.includes('char') || type.includes('short') || type.includes('long') ||
+          type.includes('INT') || type.includes('UINT') || type.includes('WORD') || type.includes('DWORD') ||
+          type.includes('BYTE') || type.includes('QWORD')) {
+        // 使用 rawHex 来显示16进制值（更准确）
+        if (rawHex) {
+          return `${value} (0x${rawHex.toUpperCase()})`
+        }
+        const byteSize = type.includes('64') || type.includes('QWORD') ? 8 :
+          type.includes('long') && !type.includes('long long') ? 4 :
+          type.includes('32') || type.includes('DWORD') || (type.includes('int') && !type.includes('8') && !type.includes('16') && !type.includes('64')) ? 4 :
+          type.includes('16') || type.includes('short') || type.includes('WORD') ? 2 : 1
         const hex = value.toString(16).toUpperCase().padStart(byteSize * 2, '0')
         return `${value} (0x${hex})`
       }
@@ -182,7 +189,7 @@ function FieldItem({ field, depth, parentType, maxDepth = 20 }: FieldItemProps) 
             {/* 大数组只显示摘要，不显示完整值 */}
             {isLargeArray
               ? `[${arrayLength} items]`
-              : formatValue(field.value, field.type, false)}
+              : formatValue(field.value, field.type, false, field.rawHex)}
           </span>
 
           {/* 大数组展开/折叠按钮 */}
@@ -251,7 +258,7 @@ function FieldItem({ field, depth, parentType, maxDepth = 20 }: FieldItemProps) 
             {isStructArray && (field.children || []).map((child: FieldResult, i: number) => {
               const displayValue = child.children && child.children.length > 0
                 ? `{${child.children.length} fields}`
-                : formatValue(child.value, child.type, false)
+                : formatValue(child.value, child.type, false, child.rawHex)
               const isTruncated = displayValue.length > 50
               return (
                 <div

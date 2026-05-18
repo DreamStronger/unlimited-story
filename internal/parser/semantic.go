@@ -2,6 +2,7 @@ package parser
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -72,6 +73,10 @@ func (a *SemanticAnalyzer) Analyze(decls []Decl) ([]model.StructDef, []model.Typ
 				}
 				// 使用 typedef 名称作为结构体名称
 				nestedDef.Name = d.Name
+				// 如果结构体没有标签名（真正的匿名），使用 typedef 名称，并将 kind 改为非 anonymous
+				if d.TypeSpec.NestedDecl.Name == "" && strings.HasPrefix(nestedDef.Kind, "anonymous_") {
+					nestedDef.Kind = strings.TrimPrefix(nestedDef.Kind, "anonymous_")
+				}
 				a.structs[d.Name] = nestedDef
 			} else {
 				// 普通 typedef（指向已定义类型）

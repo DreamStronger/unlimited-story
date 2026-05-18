@@ -253,13 +253,27 @@ func (p *FieldParser) parseFloat64(data []byte) float64 {
 // parseBitField 解析位域
 func (p *FieldParser) parseBitField(data []byte, field model.FieldDef) uint64 {
 	var value uint64
-	for i := 0; i < field.Type.ByteSize; i++ {
-		value = (value << 8) | uint64(data[i])
+	if p.byteOrder == "big" {
+		// 大端序：从低地址到高地址，高位在前
+		for i := 0; i < field.Type.ByteSize; i++ {
+			value = (value << 8) | uint64(data[i])
+		}
+	} else {
+		// 小端序：从高地址到低地址读取，构造大端序的 value
+		for i := field.Type.ByteSize - 1; i >= 0; i-- {
+			value = (value << 8) | uint64(data[i])
+		}
 	}
 
-	// 提取指定位
+	// 位域从高位开始分配
+	// 例如 struct { int a:16; int b:16; }，大端序码流 0x12345678
+	// a 占据 bits [31:16]，b 占据 bits [15:0]
+	// BitOffset 表示从最低位开始的偏移
+	// 所以 a 的 BitOffset=0，但实际在高位，需要调整
+	totalBits := field.Type.ByteSize * 8
+	shift := totalBits - field.BitOffset - field.BitWidth
 	mask := uint64((1 << field.BitWidth) - 1)
-	return (value >> field.BitOffset) & mask
+	return (value >> shift) & mask
 }
 
 // parseArray 解析数组

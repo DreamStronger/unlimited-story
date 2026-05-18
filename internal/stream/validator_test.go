@@ -61,8 +61,8 @@ func TestHexValidator_ValidateAndClean(t *testing.T) {
 		{
 			name:    "odd length",
 			input:   "123",
-			wantErr: false, // Odd length is auto-padded with leading 0
-			want:    []byte{0x01, 0x23},
+			wantErr: false, // Odd length is auto-padded with trailing 0
+			want:    []byte{0x12, 0x30},
 		},
 		{
 			name:    "hex with comment lines",

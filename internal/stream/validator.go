@@ -69,9 +69,9 @@ func (v *HexValidator) ValidateAndClean(input string) ([]byte, error) {
 			"有效字符: 0-9, a-f, A-F", firstInvalidChar, firstInvalidPos)
 	}
 
-	// 5. 长度必须是偶数，奇数则在前面补0
+	// 5. 长度必须是偶数，奇数则在末尾补0
 	if len(input)%2 != 0 {
-		input = "0" + input
+		input = input + "0"
 	}
 
 	// 6. 转换为字节
