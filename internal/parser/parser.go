@@ -247,7 +247,8 @@ func (p *Parser) parseType() (*TypeSpec, error) {
 			p.advance()
 		}
 
-		// 匿名结构体/联合
+		// 匿名结构体/联合 或 typedef struct A { ... } A; 形式
+		// 使用 isNested=true，让 parseStructOrUnion 不跳过 typedef 名称
 		if p.current.Type == TokenLBrace {
 			nestedDecl, err := p.parseStructOrUnion(kind, true)
 			if err != nil {

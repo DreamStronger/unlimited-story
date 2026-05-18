@@ -176,6 +176,14 @@ func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int,
 	bitFieldUnitSize := 0  // 当前存储单元的大小（字节）
 
 	for _, fieldDecl := range fieldDecls {
+		// 非位域字段：如果之前有位域字段，先结束位域并更新 currentOffset
+		if fieldDecl.BitWidth == 0 && bitFieldUnitSize > 0 {
+			currentOffset += bitFieldUnitSize
+			bitFieldOffset = 0
+			bitFieldBitsUsed = 0
+			bitFieldUnitSize = 0
+		}
+
 		fieldDef, err := a.analyzeField(fieldDecl, currentOffset)
 		if err != nil {
 			return nil, err
@@ -185,6 +193,10 @@ func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int,
 		if fieldDecl.BitWidth > 0 {
 			// 如果是第一个位域，或者当前存储单元不够，开始新的存储单元
 			if bitFieldUnitSize == 0 || bitFieldBitsUsed + fieldDecl.BitWidth > bitFieldUnitSize * 8 {
+				// 如果之前有位域存储单元，先更新 currentOffset
+				if bitFieldUnitSize > 0 {
+					currentOffset += bitFieldUnitSize
+				}
 				bitFieldOffset = currentOffset
 				bitFieldBitsUsed = 0
 				bitFieldUnitSize = fieldDef.Type.ByteSize
@@ -197,13 +209,7 @@ func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int,
 			// 更新已使用的位数
 			bitFieldBitsUsed += fieldDecl.BitWidth
 
-			// 位域不更新 currentOffset（除非超出存储单元）
-			// 简化处理：位域字段不占用额外空间，直到下一个非位域字段
-		} else {
-			// 非位域字段：重置位域状态
-			bitFieldOffset = 0
-			bitFieldBitsUsed = 0
-			bitFieldUnitSize = 0
+			// 位域不更新 currentOffset（共享存储单元）
 		}
 
 		fields = append(fields, fieldDef)
@@ -442,12 +448,35 @@ func (a *SemanticAnalyzer) calculateSize(fields []model.FieldDef, isUnion bool) 
 		return maxSize
 	}
 
-	// 结构体：累加所有字段大小
-	totalSize := 0
-	for _, field := range fields {
-		totalSize += field.Type.ByteSize
+	// 结构体：基于字段偏移和大小计算
+	// 位域字段共享存储单元，需要特殊处理
+	maxEnd := 0
+	bitFieldEnd := 0 // 当前位域存储单元的结束位置
+
+	for i, field := range fields {
+		if field.BitWidth > 0 {
+			// 位域字段：计算存储单元的结束位置
+			end := field.Offset + field.Type.ByteSize
+			if end > bitFieldEnd {
+				bitFieldEnd = end
+			}
+			// 如果是最后一个字段或下一个字段不是位域，更新 maxEnd
+			if i == len(fields)-1 || fields[i+1].BitWidth == 0 {
+				if bitFieldEnd > maxEnd {
+					maxEnd = bitFieldEnd
+				}
+				bitFieldEnd = 0
+			}
+		} else {
+			// 非位域字段
+			end := field.Offset + field.Type.ByteSize
+			if end > maxEnd {
+				maxEnd = end
+			}
+		}
 	}
-	return totalSize
+
+	return maxEnd
 }
 
 // 基本类型映射
