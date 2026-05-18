@@ -191,22 +191,42 @@ export function StreamParser() {
             <CardHeader>
               <CardTitle>选择目标结构体</CardTitle>
               <CardDescription>
-                选择用于解析码流的结构体（多结构体输入时需手动选择）
+                选择用于解析码流的结构体，并设置字节对齐方式
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <Select value={selectedStructId || ''} onValueChange={selectStruct}>
-                <SelectTrigger>
-                  <SelectValue placeholder="请选择结构体" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(parsedStructs || []).filter(s => !s.kind.startsWith('anonymous')).map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name} ({s.size} 字节, {s.kind})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>结构体</Label>
+                  <Select value={selectedStructId || ''} onValueChange={selectStruct}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="请选择结构体" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(parsedStructs || []).filter(s => !s.kind.startsWith('anonymous')).map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name} ({s.size} 字节, {s.kind})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>字节对齐</Label>
+                  <Select value={alignment} onValueChange={(v) => setAlignment(v as any)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">自动对齐</SelectItem>
+                      <SelectItem value="1">1 字节对齐（紧凑）</SelectItem>
+                      <SelectItem value="2">2 字节对齐</SelectItem>
+                      <SelectItem value="4">4 字节对齐</SelectItem>
+                      <SelectItem value="8">8 字节对齐</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
@@ -243,11 +263,11 @@ export function StreamParser() {
             <CardHeader>
               <CardTitle>解析参数</CardTitle>
               <CardDescription>
-                设置字节序、对齐方式和码流偏移
+                设置字节序和码流偏移
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>字节序</Label>
                   <Select value={byteOrder} onValueChange={(v) => setByteOrder(v as 'big' | 'little')}>
@@ -257,22 +277,6 @@ export function StreamParser() {
                     <SelectContent>
                       <SelectItem value="big">大端序 (Big Endian)</SelectItem>
                       <SelectItem value="little">小端序 (Little Endian)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>字节对齐</Label>
-                  <Select value={alignment} onValueChange={(v) => setAlignment(v as any)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">自动</SelectItem>
-                      <SelectItem value="1">1 字节对齐</SelectItem>
-                      <SelectItem value="2">2 字节对齐</SelectItem>
-                      <SelectItem value="4">4 字节对齐</SelectItem>
-                      <SelectItem value="8">8 字节对齐</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

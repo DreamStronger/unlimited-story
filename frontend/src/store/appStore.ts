@@ -75,9 +75,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   parseStructCode: async (code: string) => {
+    const { alignment } = get()
     try {
       set({ isLoading: true, error: null, currentStructCode: code })
-      const result = await structApi.parseDeclarations(code)
+      const result = await structApi.parseDeclarations(code, alignment)
       const structs = result.Structs || []
       set({ 
         parsedStructs: structs,
@@ -139,7 +140,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setAlignment: (align: 'auto' | '1' | '2' | '4' | '8') => {
+    const { currentStructCode, alignment: oldAlign } = get()
     set({ alignment: align })
+    // 如果对齐值改变且有结构体代码，重新解析
+    if (align !== oldAlign && currentStructCode.trim()) {
+      get().parseStructCode(currentStructCode)
+    }
   },
 
   parseStream: async () => {

@@ -68,8 +68,9 @@ func (a *App) shutdown(ctx context.Context) {
 // ========== 结构体管理接口 ==========
 
 // ParseDeclarations 解析所有声明（结构体、联合体、typedef）
-func (a *App) ParseDeclarations(code string) (*service.ParseDeclarationsResult, error) {
-	return a.structService.ParseDeclarations(code)
+func (a *App) ParseDeclarations(code string, alignment string) (*service.ParseDeclarationsResult, error) {
+	alignInt := parseAlignment(alignment)
+	return a.structService.ParseDeclarations(code, alignInt)
 }
 
 // SaveStructDef 保存结构体定义

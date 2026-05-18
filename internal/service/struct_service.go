@@ -30,7 +30,7 @@ func NewStructService(repo *database.StructRepo, customTypeRepo *database.Custom
 }
 
 // ParseDeclarations 解析所有声明（结构体、联合体、typedef）
-func (s *StructService) ParseDeclarations(code string) (*ParseDeclarationsResult, error) {
+func (s *StructService) ParseDeclarations(code string, alignment int) (*ParseDeclarationsResult, error) {
 	// 1. 词法分析
 	lexer := parser.NewLexer(code)
 	tokens := lexer.Tokenize()
@@ -44,6 +44,7 @@ func (s *StructService) ParseDeclarations(code string) (*ParseDeclarationsResult
 
 	// 3. 语义分析
 	analyzer := parser.NewSemanticAnalyzer(s.customTypes, s.typedefs)
+	analyzer.SetAlignment(alignment)
 	structDefs, typedefDefs, err := analyzer.Analyze(decls)
 	if err != nil {
 		return nil, fmt.Errorf("semantic error: %w", err)

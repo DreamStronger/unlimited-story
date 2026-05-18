@@ -44,8 +44,8 @@ export type ParseDeclarationsResult = service.ParseDeclarationsResult
 // ========== 结构体管理 API ==========
 
 export const structApi = {
-  parseDeclarations: async (code: string): Promise<ParseDeclarationsResult> => {
-    return await ParseDeclarations(code)
+  parseDeclarations: async (code: string, alignment: string): Promise<ParseDeclarationsResult> => {
+    return await ParseDeclarations(code, alignment)
   },
 
   save: async (structDef: model.StructDef): Promise<void> => {

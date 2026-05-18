@@ -74,8 +74,8 @@ export function OpenFileDialog() {
   return window['go']['main']['App']['OpenFileDialog']();
 }
 
-export function ParseDeclarations(arg1) {
-  return window['go']['main']['App']['ParseDeclarations'](arg1);
+export function ParseDeclarations(arg1, arg2) {
+  return window['go']['main']['App']['ParseDeclarations'](arg1, arg2);
 }
 
 export function ParseHexStream(arg1, arg2, arg3, arg4, arg5, arg6) {

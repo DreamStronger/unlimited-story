@@ -20,6 +20,7 @@ type SemanticAnalyzer struct {
 	customTypes map[string]model.CustomType
 	typedefs     map[string]string // typedef 名称 -> 目标类型名称
 	typeCache   map[string]model.FieldType // 类型解析缓存
+	alignment   int                      // 字节对齐值（0表示自然对齐）
 }
 
 // NewSemanticAnalyzer 创建语义分析器
@@ -39,7 +40,23 @@ func NewSemanticAnalyzer(customTypes []model.CustomType, typedefs []model.Typede
 		customTypes: ctMap,
 		typedefs:    tdMap,
 		typeCache:   make(map[string]model.FieldType),
+		alignment:   0, // 默认自然对齐
 	}
+}
+
+// SetAlignment 设置字节对齐值
+func (a *SemanticAnalyzer) SetAlignment(alignment int) {
+	a.alignment = alignment
+}
+
+// alignUp 计算对齐后的偏移量
+func (a *SemanticAnalyzer) alignUp(offset, typeAlign int) int {
+	// 如果用户设置了对齐值，取较小值
+	effectiveAlign := typeAlign
+	if a.alignment > 0 && a.alignment < typeAlign {
+		effectiveAlign = a.alignment
+	}
+	return (offset + effectiveAlign - 1) / effectiveAlign * effectiveAlign
 }
 
 // Analyze 分析声明
@@ -189,19 +206,25 @@ func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int,
 			bitFieldUnitSize = 0
 		}
 
-		fieldDef, err := a.analyzeField(fieldDecl, currentOffset)
+		// 分析字段类型（不设置偏移）
+		fieldDef, err := a.analyzeField(fieldDecl, 0)
 		if err != nil {
 			return nil, err
 		}
+
+		// 获取类型的自然对齐值
+		typeAlign := a.getTypeAlignment(fieldDef)
 
 		// 处理位域
 		if fieldDecl.BitWidth > 0 {
 			// 如果是第一个位域，或者当前存储单元不够，开始新的存储单元
 			if bitFieldUnitSize == 0 || bitFieldBitsUsed + fieldDecl.BitWidth > bitFieldUnitSize * 8 {
-				// 如果之前有位域存储单元，先更新 currentOffset
+				// 如果之前有位域存储单元，先更�� currentOffset
 				if bitFieldUnitSize > 0 {
 					currentOffset += bitFieldUnitSize
 				}
+				// 对齐位域存储单元
+				currentOffset = a.alignUp(currentOffset, typeAlign)
 				bitFieldOffset = currentOffset
 				bitFieldBitsUsed = 0
 				bitFieldUnitSize = fieldDef.Type.ByteSize
@@ -215,6 +238,10 @@ func (a *SemanticAnalyzer) analyzeFields(fieldDecls []FieldDecl, baseOffset int,
 			bitFieldBitsUsed += fieldDecl.BitWidth
 
 			// 位域不更新 currentOffset（共享存储单元）
+		} else {
+			// 非位域字段：应用对齐
+			currentOffset = a.alignUp(currentOffset, typeAlign)
+			fieldDef.Offset = currentOffset
 		}
 
 		fields = append(fields, fieldDef)
@@ -298,6 +325,58 @@ func (a *SemanticAnalyzer) analyzeField(fieldDecl FieldDecl, offset int) (model.
 	}
 
 	return fieldDef, nil
+}
+
+// getTypeAlignment 获取类型的自然对齐值
+func (a *SemanticAnalyzer) getTypeAlignment(fieldDef model.FieldDef) int {
+	// 指针固定 8 字节对齐（64位系统）
+	if fieldDef.IsPointer {
+		return 8
+	}
+
+	// 基本类型：对齐值 = 大小（但不超过 8）
+	if fieldDef.Type.Category == "primitive" {
+		align := fieldDef.Type.ByteSize
+		if align > 8 {
+			align = 8
+		}
+		return align
+	}
+
+	// 自定义类型：对齐值 = 基础类型的大小
+	if fieldDef.Type.Category == "custom" {
+		customType, ok := a.customTypes[fieldDef.Type.Name]
+		if ok {
+			align := customType.ByteSize
+			if align > 8 {
+				align = 8
+			}
+			return align
+		}
+		return 4 // 默认 4 字节对齐
+	}
+
+	// 结构体/联合体：对齐值 = 最大成员的对齐值
+	if fieldDef.Type.Category == "struct" || fieldDef.Type.Category == "union" {
+		// 查找结构体定义
+		structDef, ok := a.structs[fieldDef.NestedRef]
+		if !ok {
+			structDef, ok = a.structs[fieldDef.Type.Name]
+		}
+		if ok && len(structDef.Fields) > 0 {
+			maxAlign := 1
+			for _, f := range structDef.Fields {
+				fAlign := a.getTypeAlignment(f)
+				if fAlign > maxAlign {
+					maxAlign = fAlign
+				}
+			}
+			return maxAlign
+		}
+		return 4 // 默认 4 字节对齐
+	}
+
+	return 1 // 默认 1 字节对齐
 }
 
 // resolveType 解析类型
@@ -445,20 +524,33 @@ func (a *SemanticAnalyzer) calculateSize(fields []model.FieldDef, isUnion bool) 
 	if isUnion {
 		// 联合体：取最大字段大小
 		maxSize := 0
+		maxAlign := 1
 		for _, field := range fields {
 			if field.Type.ByteSize > maxSize {
 				maxSize = field.Type.ByteSize
 			}
+			fAlign := a.getTypeAlignment(field)
+			if fAlign > maxAlign {
+				maxAlign = fAlign
+			}
 		}
-		return maxSize
+		// 联合体大小需要对齐到最大对齐值
+		return a.alignUp(maxSize, maxAlign)
 	}
 
 	// 结构体：基于字段偏移和大小计算
 	// 位域字段共享存储单元，需要特殊处理
 	maxEnd := 0
+	maxAlign := 1
 	bitFieldEnd := 0 // 当前位域存储单元的结束位置
 
 	for i, field := range fields {
+		// 计算最大对齐值
+		fAlign := a.getTypeAlignment(field)
+		if fAlign > maxAlign {
+			maxAlign = fAlign
+		}
+
 		if field.BitWidth > 0 {
 			// 位域字段：计算存储单元的结束位置
 			end := field.Offset + field.Type.ByteSize
@@ -481,7 +573,8 @@ func (a *SemanticAnalyzer) calculateSize(fields []model.FieldDef, isUnion bool) 
 		}
 	}
 
-	return maxEnd
+	// 结构体大小需要对齐到最大对齐值
+	return a.alignUp(maxEnd, maxAlign)
 }
 
 // 基本类型映射
