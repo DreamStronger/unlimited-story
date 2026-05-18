@@ -115,7 +115,11 @@ func (p *FieldParser) ParseField(
 
 	// 6. 处理位域
 	if field.BitWidth > 0 {
-		result.Value = p.parseBitField(data[offset:], field)
+		bitValue := p.parseBitField(data[offset:], field)
+		result.Value = bitValue
+		// 位域的 RawHex 应该只显示位域本身的十六进制值，而非整个存储单元
+		byteCount := (field.BitWidth + 7) / 8
+		result.RawHex = fmt.Sprintf("%0*x", byteCount*2, bitValue)
 	}
 
 	return result
